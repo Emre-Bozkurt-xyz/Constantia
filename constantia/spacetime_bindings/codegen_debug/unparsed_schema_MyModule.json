@@ -1,0 +1,276 @@
+{
+	"typespace": {
+		"types": [
+			{
+				"Product": {
+					"elements": [
+						{
+							"name": {
+								"some": "username"
+							},
+							"algebraic_type": {
+								"String": []
+							}
+						},
+						{
+							"name": {
+								"some": "identity"
+							},
+							"algebraic_type": {
+								"Product": {
+									"elements": [
+										{
+											"name": {
+												"some": "__identity__"
+											},
+											"algebraic_type": {
+												"U256": []
+											}
+										}
+									]
+								}
+							}
+						},
+						{
+							"name": {
+								"some": "online"
+							},
+							"algebraic_type": {
+								"Bool": []
+							}
+						},
+						{
+							"name": {
+								"some": "position"
+							},
+							"algebraic_type": {
+								"Ref": 1.0
+							}
+						},
+						{
+							"name": {
+								"some": "rotation"
+							},
+							"algebraic_type": {
+								"F32": []
+							}
+						}
+					]
+				}
+			},
+			{
+				"Product": {
+					"elements": [
+						{
+							"name": {
+								"some": "x"
+							},
+							"algebraic_type": {
+								"F32": []
+							}
+						},
+						{
+							"name": {
+								"some": "y"
+							},
+							"algebraic_type": {
+								"F32": []
+							}
+						}
+					]
+				}
+			}
+		]
+	},
+	"tables": [
+		{
+			"name": "player",
+			"product_type_ref": 0.0,
+			"primary_key": [
+				0.0
+			],
+			"indexes": [
+				{
+					"name": {
+						"some": "player_username_idx_btree"
+					},
+					"accessor_name": {
+						"some": "username"
+					},
+					"algorithm": {
+						"BTree": [
+							0.0
+						]
+					}
+				}
+			],
+			"constraints": [
+				{
+					"name": {
+						"some": "player_username_key"
+					},
+					"data": {
+						"Unique": {
+							"columns": [
+								0.0
+							]
+						}
+					}
+				}
+			],
+			"sequences": [],
+			"schedule": {
+				"none": []
+			},
+			"table_type": {
+				"User": []
+			},
+			"table_access": {
+				"Public": []
+			}
+		}
+	],
+	"reducers": [
+		{
+			"name": "identity_connected",
+			"params": {
+				"elements": []
+			},
+			"lifecycle": {
+				"some": {
+					"OnConnect": []
+				}
+			}
+		},
+		{
+			"name": "identity_disconnected",
+			"params": {
+				"elements": []
+			},
+			"lifecycle": {
+				"some": {
+					"OnDisconnect": []
+				}
+			}
+		},
+		{
+			"name": "init",
+			"params": {
+				"elements": []
+			},
+			"lifecycle": {
+				"some": {
+					"Init": []
+				}
+			}
+		},
+		{
+			"name": "logout",
+			"params": {
+				"elements": [
+					{
+						"name": {
+							"some": "username"
+						},
+						"algebraic_type": {
+							"String": []
+						}
+					}
+				]
+			},
+			"lifecycle": {
+				"none": []
+			}
+		},
+		{
+			"name": "register_or_login",
+			"params": {
+				"elements": [
+					{
+						"name": {
+							"some": "username"
+						},
+						"algebraic_type": {
+							"String": []
+						}
+					}
+				]
+			},
+			"lifecycle": {
+				"none": []
+			}
+		},
+		{
+			"name": "remove",
+			"params": {
+				"elements": [
+					{
+						"name": {
+							"some": "username"
+						},
+						"algebraic_type": {
+							"String": []
+						}
+					}
+				]
+			},
+			"lifecycle": {
+				"none": []
+			}
+		},
+		{
+			"name": "update_transform",
+			"params": {
+				"elements": [
+					{
+						"name": {
+							"some": "username"
+						},
+						"algebraic_type": {
+							"String": []
+						}
+					},
+					{
+						"name": {
+							"some": "position"
+						},
+						"algebraic_type": {
+							"Ref": 1.0
+						}
+					},
+					{
+						"name": {
+							"some": "rotation"
+						},
+						"algebraic_type": {
+							"F32": []
+						}
+					}
+				]
+			},
+			"lifecycle": {
+				"none": []
+			}
+		}
+	],
+	"types": [
+		{
+			"name": {
+				"scope": [],
+				"name": "Player"
+			},
+			"ty": 0.0,
+			"custom_ordering": true
+		},
+		{
+			"name": {
+				"scope": [],
+				"name": "Vec2"
+			},
+			"ty": 1.0,
+			"custom_ordering": true
+		}
+	],
+	"misc_exports": [],
+	"row_level_security": []
+}
