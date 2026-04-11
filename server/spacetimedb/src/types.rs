@@ -108,3 +108,12 @@ impl Vector2 {
 pub enum ContextKind {
     World, App,
 }
+
+
+#[derive(SpacetimeType, Clone, Debug)]
+pub enum Frequency {
+    Once,
+    Daily,
+    Weekly,
+    Monthly,
+}

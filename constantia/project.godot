@@ -11,16 +11,19 @@ config_version=5
 [application]
 
 config/name="Constantia"
+run/main_scene="uid://bacyishyb2dk3"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
-SpacetimeDB="*res://spacetime_bindings/schema/spacetime_autoload.gd"
+DB="*res://services/database_global.gd"
+Auth="*res://services/auth_global.gd"
+PlayerSession="*res://services/player_session.gd"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/DeeplinkPlugin/plugin.cfg", "res://addons/OAuth2Plugin/plugin.cfg", "res://addons/SpacetimeDB/plugin.cfg")
+enabled=PackedStringArray("res://addons/DeeplinkPlugin/plugin.cfg", "res://addons/OAuth2Plugin/plugin.cfg")
 
 [physics]
 

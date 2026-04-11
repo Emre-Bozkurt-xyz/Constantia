@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://bthinx6hjccqs"]
+
+[ext_resource type="Script" uid="uid://vj2hyulmwn83" path="res://systems/login_screen.gd" id="1_frse4"]
+
+[node name="LoginScreen" type="Control" unique_id=1608981960]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_frse4")
+
+[node name="Username" type="LineEdit" parent="." unique_id=1600405987]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 557.0
+offset_top = 253.0
+offset_right = 767.0
+offset_bottom = 284.0
+
+[node name="UsernameLabel" type="Label" parent="." unique_id=1216308074]
+layout_mode = 0
+offset_left = 458.0
+offset_top = 257.0
+offset_right = 543.0
+offset_bottom = 280.0
+text = "Username:"
+
+[node name="SubmitBtn" type="Button" parent="." unique_id=1848984202]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 581.0
+offset_top = 299.0
+offset_right = 644.0
+offset_bottom = 330.0
+text = "Submit"
+
+[node name="StatusLabel" type="Label" parent="." unique_id=894198007]
+layout_mode = 0
+offset_left = 486.0
+offset_top = 221.0
+offset_right = 738.0
+offset_bottom = 244.0

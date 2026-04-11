@@ -4,6 +4,8 @@ use crate::tables::*;
 use crate::types::*;
 
 const APP_LOBBY_CONTEXT_NAME: &str = "app_lobby";
+const AUTH0_ISSUER: &str = "https://auth.ems-place.com/";
+const AUTH0_CLIENT_ID: &str = "xURCnGXJWrcG49JALP836RSpm9m6imEy";
 
 pub(crate) fn get_or_create_app_lobby_context_id(ctx: &ReducerContext) -> u64 {
     let app_lobby_name = APP_LOBBY_CONTEXT_NAME.to_string();
@@ -27,8 +29,22 @@ pub fn init(ctx: &ReducerContext) {
 }
 
 #[spacetimedb::reducer(client_connected)]
-pub fn identity_connected(_ctx: &ReducerContext) {
+pub fn identity_connected(ctx: &ReducerContext) -> Result<(), String> {
+    let jwt = ctx
+        .sender_auth()
+        .jwt()
+        .ok_or_else(|| "Authentication required".to_string())?;
+
+    if jwt.issuer() != AUTH0_ISSUER {
+        return Err("Invalid token issuer".to_string());
+    }
+
+    if !jwt.audience().iter().any(|aud| aud == AUTH0_CLIENT_ID) {
+        return Err("Invalid token audience".to_string());
+    }
+
     // Connection alone does not imply gameplay login.
+    Ok(())
 }
 
 #[spacetimedb::reducer(client_disconnected)]
