@@ -9,6 +9,11 @@ use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 pub mod context_kind_type;
 pub mod context_table;
 pub mod context_type;
+pub mod frequency_type;
+pub mod goal_instance_table;
+pub mod goal_instance_type;
+pub mod goal_table;
+pub mod goal_type;
 pub mod logout_reducer;
 pub mod party_invitation_table;
 pub mod party_invitation_type;
@@ -20,6 +25,10 @@ pub mod player_profile_table;
 pub mod player_profile_type;
 pub mod player_runtime_table;
 pub mod player_runtime_type;
+pub mod quest_challenger_table;
+pub mod quest_challenger_type;
+pub mod quest_table;
+pub mod quest_type;
 pub mod register_or_login_reducer;
 pub mod remove_account_reducer;
 pub mod update_transform_reducer;
@@ -28,6 +37,11 @@ pub mod vector_2_type;
 pub use context_kind_type::ContextKind;
 pub use context_table::*;
 pub use context_type::Context;
+pub use frequency_type::Frequency;
+pub use goal_instance_table::*;
+pub use goal_instance_type::GoalInstance;
+pub use goal_table::*;
+pub use goal_type::Goal;
 pub use logout_reducer::logout;
 pub use party_invitation_table::*;
 pub use party_invitation_type::PartyInvitation;
@@ -39,6 +53,10 @@ pub use player_profile_table::*;
 pub use player_profile_type::PlayerProfile;
 pub use player_runtime_table::*;
 pub use player_runtime_type::PlayerRuntime;
+pub use quest_challenger_table::*;
+pub use quest_challenger_type::QuestChallenger;
+pub use quest_table::*;
+pub use quest_type::Quest;
 pub use register_or_login_reducer::register_or_login;
 pub use remove_account_reducer::remove_account;
 pub use update_transform_reducer::update_transform;
@@ -100,11 +118,15 @@ impl __sdk::Reducer for Reducer {
 #[doc(hidden)]
 pub struct DbUpdate {
     context: __sdk::TableUpdate<Context>,
+    goal: __sdk::TableUpdate<Goal>,
+    goal_instance: __sdk::TableUpdate<GoalInstance>,
     party: __sdk::TableUpdate<Party>,
     party_invitation: __sdk::TableUpdate<PartyInvitation>,
     party_member: __sdk::TableUpdate<PartyMember>,
     player_profile: __sdk::TableUpdate<PlayerProfile>,
     player_runtime: __sdk::TableUpdate<PlayerRuntime>,
+    quest: __sdk::TableUpdate<Quest>,
+    quest_challenger: __sdk::TableUpdate<QuestChallenger>,
 }
 
 impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
@@ -116,6 +138,12 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "context" => db_update
                     .context
                     .append(context_table::parse_table_update(table_update)?),
+                "goal" => db_update
+                    .goal
+                    .append(goal_table::parse_table_update(table_update)?),
+                "goal_instance" => db_update
+                    .goal_instance
+                    .append(goal_instance_table::parse_table_update(table_update)?),
                 "party" => db_update
                     .party
                     .append(party_table::parse_table_update(table_update)?),
@@ -131,6 +159,12 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "player_runtime" => db_update
                     .player_runtime
                     .append(player_runtime_table::parse_table_update(table_update)?),
+                "quest" => db_update
+                    .quest
+                    .append(quest_table::parse_table_update(table_update)?),
+                "quest_challenger" => db_update
+                    .quest_challenger
+                    .append(quest_challenger_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -160,6 +194,11 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.context = cache
             .apply_diff_to_table::<Context>("context", &self.context)
             .with_updates_by_pk(|row| &row.context_id);
+        diff.goal = cache
+            .apply_diff_to_table::<Goal>("goal", &self.goal)
+            .with_updates_by_pk(|row| &row.goal_id);
+        diff.goal_instance =
+            cache.apply_diff_to_table::<GoalInstance>("goal_instance", &self.goal_instance);
         diff.party = cache
             .apply_diff_to_table::<Party>("party", &self.party)
             .with_updates_by_pk(|row| &row.party_id);
@@ -174,6 +213,11 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.player_runtime = cache
             .apply_diff_to_table::<PlayerRuntime>("player_runtime", &self.player_runtime)
             .with_updates_by_pk(|row| &row.player_id);
+        diff.quest = cache
+            .apply_diff_to_table::<Quest>("quest", &self.quest)
+            .with_updates_by_pk(|row| &row.quest_id);
+        diff.quest_challenger = cache
+            .apply_diff_to_table::<QuestChallenger>("quest_challenger", &self.quest_challenger);
 
         diff
     }
@@ -183,6 +227,12 @@ impl __sdk::DbUpdate for DbUpdate {
             match &table_rows.table[..] {
                 "context" => db_update
                     .context
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "goal" => db_update
+                    .goal
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "goal_instance" => db_update
+                    .goal_instance
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "party" => db_update
                     .party
@@ -198,6 +248,12 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "player_runtime" => db_update
                     .player_runtime
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "quest" => db_update
+                    .quest
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "quest_challenger" => db_update
+                    .quest_challenger
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -215,6 +271,12 @@ impl __sdk::DbUpdate for DbUpdate {
                 "context" => db_update
                     .context
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "goal" => db_update
+                    .goal
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "goal_instance" => db_update
+                    .goal_instance
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "party" => db_update
                     .party
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -229,6 +291,12 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "player_runtime" => db_update
                     .player_runtime
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "quest" => db_update
+                    .quest
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "quest_challenger" => db_update
+                    .quest_challenger
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -246,11 +314,15 @@ impl __sdk::DbUpdate for DbUpdate {
 #[doc(hidden)]
 pub struct AppliedDiff<'r> {
     context: __sdk::TableAppliedDiff<'r, Context>,
+    goal: __sdk::TableAppliedDiff<'r, Goal>,
+    goal_instance: __sdk::TableAppliedDiff<'r, GoalInstance>,
     party: __sdk::TableAppliedDiff<'r, Party>,
     party_invitation: __sdk::TableAppliedDiff<'r, PartyInvitation>,
     party_member: __sdk::TableAppliedDiff<'r, PartyMember>,
     player_profile: __sdk::TableAppliedDiff<'r, PlayerProfile>,
     player_runtime: __sdk::TableAppliedDiff<'r, PlayerRuntime>,
+    quest: __sdk::TableAppliedDiff<'r, Quest>,
+    quest_challenger: __sdk::TableAppliedDiff<'r, QuestChallenger>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
 
@@ -265,6 +337,12 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         callbacks: &mut __sdk::DbCallbacks<RemoteModule>,
     ) {
         callbacks.invoke_table_row_callbacks::<Context>("context", &self.context, event);
+        callbacks.invoke_table_row_callbacks::<Goal>("goal", &self.goal, event);
+        callbacks.invoke_table_row_callbacks::<GoalInstance>(
+            "goal_instance",
+            &self.goal_instance,
+            event,
+        );
         callbacks.invoke_table_row_callbacks::<Party>("party", &self.party, event);
         callbacks.invoke_table_row_callbacks::<PartyInvitation>(
             "party_invitation",
@@ -284,6 +362,12 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         callbacks.invoke_table_row_callbacks::<PlayerRuntime>(
             "player_runtime",
             &self.player_runtime,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<Quest>("quest", &self.quest, event);
+        callbacks.invoke_table_row_callbacks::<QuestChallenger>(
+            "quest_challenger",
+            &self.quest_challenger,
             event,
         );
     }
@@ -931,18 +1015,26 @@ impl __sdk::SpacetimeModule for RemoteModule {
 
     fn register_tables(client_cache: &mut __sdk::ClientCache<Self>) {
         context_table::register_table(client_cache);
+        goal_table::register_table(client_cache);
+        goal_instance_table::register_table(client_cache);
         party_table::register_table(client_cache);
         party_invitation_table::register_table(client_cache);
         party_member_table::register_table(client_cache);
         player_profile_table::register_table(client_cache);
         player_runtime_table::register_table(client_cache);
+        quest_table::register_table(client_cache);
+        quest_challenger_table::register_table(client_cache);
     }
     const ALL_TABLE_NAMES: &'static [&'static str] = &[
         "context",
+        "goal",
+        "goal_instance",
         "party",
         "party_invitation",
         "party_member",
         "player_profile",
         "player_runtime",
+        "quest",
+        "quest_challenger",
     ];
 }

@@ -11,34 +11,56 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_frse4")
 
-[node name="Username" type="LineEdit" parent="." unique_id=1600405987]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 557.0
-offset_top = 253.0
-offset_right = 767.0
-offset_bottom = 284.0
+[node name="Panel" type="PanelContainer" parent="." unique_id=503522416]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -313.0
+offset_top = -201.0
+offset_right = 313.0
+offset_bottom = 201.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="UsernameLabel" type="Label" parent="." unique_id=1216308074]
-layout_mode = 0
-offset_left = 458.0
-offset_top = 257.0
-offset_right = 543.0
-offset_bottom = 280.0
+[node name="MarginContainer" type="MarginContainer" parent="Panel" unique_id=739713146]
+layout_mode = 2
+theme_override_constants/margin_left = 100
+theme_override_constants/margin_top = 50
+theme_override_constants/margin_right = 100
+theme_override_constants/margin_bottom = 50
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Panel/MarginContainer" unique_id=1970854967]
+layout_mode = 2
+theme_override_constants/separation = 15
+alignment = 1
+
+[node name="UsernameContainer" type="HBoxContainer" parent="Panel/MarginContainer/VBoxContainer" unique_id=1398126800]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 15
+
+[node name="UsernameLabel" type="Label" parent="Panel/MarginContainer/VBoxContainer/UsernameContainer" unique_id=1216308074]
+unique_name_in_owner = true
+layout_mode = 2
 text = "Username:"
 
-[node name="SubmitBtn" type="Button" parent="." unique_id=1848984202]
+[node name="Username" type="LineEdit" parent="Panel/MarginContainer/VBoxContainer/UsernameContainer" unique_id=1600405987]
 unique_name_in_owner = true
-layout_mode = 0
-offset_left = 581.0
-offset_top = 299.0
-offset_right = 644.0
-offset_bottom = 330.0
-text = "Submit"
+layout_mode = 2
+size_flags_horizontal = 3
 
-[node name="StatusLabel" type="Label" parent="." unique_id=894198007]
-layout_mode = 0
-offset_left = 486.0
-offset_top = 221.0
-offset_right = 738.0
-offset_bottom = 244.0
+[node name="SubmitBtn" type="Button" parent="Panel/MarginContainer/VBoxContainer" unique_id=1848984202]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Login"
+
+[node name="StatusLabel" type="Label" parent="Panel/MarginContainer/VBoxContainer" unique_id=894198007]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1

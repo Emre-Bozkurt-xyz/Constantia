@@ -1,11 +1,13 @@
+class_name GameController
 extends Node
 
 @onready var loading_scene: LoadingScene = %LoadingScene
 
 var current_scene: Node
 
-# Called when the node enters the scene tree for the first time.
 func _ready() -> void:
+	Global.game_controller = self
+	
 	change_scene("login_screen")
 
 

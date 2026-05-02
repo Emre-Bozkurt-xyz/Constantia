@@ -15,9 +15,11 @@ use spacetimedb_sdk::{DbContext, Error, Identity, Table, TableWithPrimaryKey};
 use std::fmt::Display;
 use std::sync::mpsc::Sender;
 
+include!(concat!(env!("OUT_DIR"), "/db_schema_generated.rs"));
+
 const CONFIG: StdbConfig = StdbConfig {
     host: "http://localhost:3000",
-    db_name: "godot-rust-test",
+    db_name: "constantia-db",
     creds_store: "server",
 };
 
@@ -38,20 +40,7 @@ macro_rules! convert_reducer_arg {
     };
 }
 
-stdb_define_reducers! {
-    registry: REDUCER_REGISTRY,
-    ctx: DbConnection,
-    event: DbEvent,
-    emit: emit_reducer_result,
-    parse: stdb_parse_reducer_arg,
-    convert: convert_reducer_arg,
-    [
-        register_or_login(username: String),
-        logout(),
-        remove_account(),
-        update_transform(position: Vec2, rotation: F64),
-    ]
-}
+include!(concat!(env!("OUT_DIR"), "/reducer_registry_generated.rs"));
 
 fn emit_reducer_result<E: Display>(
     tx: &Sender<DbEvent>,
@@ -182,57 +171,6 @@ fn serialize_player_runtime(
     payload
 }
 
-fn register_callbacks(ctx: &DbConnection, tx: Sender<DbEvent>) {
-    stdb_register_table_callbacks!(
-        ctx,
-        tx,
-        player_profile,
-        PlayerProfile,
-        |_ctx: &EventContext, row: &PlayerProfile| row.to_db_payload(),
-        send_table_row
-    );
-    stdb_register_table_callbacks!(
-        ctx,
-        tx,
-        player_runtime,
-        PlayerRuntime,
-        |event: &EventContext, row: &PlayerRuntime| serialize_player_runtime(event, row),
-        send_table_row
-    );
-    stdb_register_table_callbacks!(
-        ctx,
-        tx,
-        party,
-        Party,
-        |_ctx: &EventContext, row: &Party| row.to_db_payload(),
-        send_table_row
-    );
-    stdb_register_table_callbacks_no_update!(
-        ctx,
-        tx,
-        party_member,
-        PartyMember,
-        |_ctx: &EventContext, row: &PartyMember| row.to_db_payload(),
-        send_table_row
-    );
-    stdb_register_table_callbacks!(
-        ctx,
-        tx,
-        party_invitation,
-        PartyInvitation,
-        |_ctx: &EventContext, row: &PartyInvitation| row.to_db_payload(),
-        send_table_row
-    );
-    stdb_register_table_callbacks!(
-        ctx,
-        tx,
-        context,
-        Context,
-        |_ctx: &EventContext, row: &Context| row.to_db_payload(),
-        send_table_row
-    );
-}
-
 #[derive(GodotClass)]
 #[class(base=Node)]
 pub struct DatabaseService {
@@ -266,10 +204,7 @@ impl INode for DatabaseService {
     }
 }
 
-#[godot_api]
 impl DatabaseService {
-    // -- Connection --------------------------------------------------------
-
     fn build_connection(
         &self,
         host: &str,
@@ -314,11 +249,11 @@ impl DatabaseService {
             Ok(ctx) => ctx,
             Err(err) => {
                 send_connection_error(&self.core.sender(), err.clone());
-                self.core.emit_error("connect", err);
+                godot_print!("{err}");
                 return false;
             }
         };
-        register_callbacks(&ctx, self.core.sender());
+        generated_register_callbacks(&ctx, self.core.sender());
         ctx.subscription_builder().subscribe_to_all_tables();
         self.ctx = Some(ctx);
         true
@@ -337,333 +272,6 @@ impl DatabaseService {
 
         Some(ctx)
     }
-
-    #[func]
-    fn connect_with_token(&mut self, host: GString, db_name: GString, token: GString) -> bool {
-        let mut host = host.to_string().trim().to_string();
-        let mut db_name = db_name.to_string().trim().to_string();
-        let token = token.to_string().trim().to_string();
-
-        if host.is_empty() {
-            host = CONFIG.host.to_string();
-        }
-        if db_name.is_empty() {
-            db_name = CONFIG.db_name.to_string();
-        }
-        if token.is_empty() {
-            self.core
-                .emit_error("connect_with_token", "Token is empty.".to_string());
-            return false;
-        }
-
-        self.connect_inner(host, db_name, Some(token))
-    }
-
-    #[func]
-    fn connect_with_saved_credentials(&mut self, host: GString, db_name: GString) -> bool {
-        let host = host.to_string().trim().to_string();
-        let db_name = db_name.to_string().trim().to_string();
-        if host.is_empty() {
-            self.core.emit_error(
-                "connect_with_saved_credentials",
-                "Host is empty.".to_string(),
-            );
-            return false;
-        }
-        if db_name.is_empty() {
-            self.core.emit_error(
-                "connect_with_saved_credentials",
-                "Database name is empty.".to_string(),
-            );
-            return false;
-        }
-
-        let token = load_credentials(CONFIG.creds_store);
-        self.connect_inner(host, db_name, token)
-    }
-
-    #[func]
-    fn connect_default(&mut self) -> bool {
-        self.connect_with_saved_credentials(CONFIG.host.into(), CONFIG.db_name.into())
-    }
-
-    #[func]
-    fn has_saved_credentials(&self) -> bool {
-        load_credentials(CONFIG.creds_store).is_some()
-    }
-
-    #[func]
-    fn clear_saved_credentials(&self) {
-        save_credentials(CONFIG.creds_store, "");
-    }
-
-    #[func]
-    fn disconnect(&mut self) {
-        self.ctx = None;
-    }
-
-    #[func]
-    fn is_connected(&self) -> bool {
-        self.ctx.as_ref().and_then(|ctx| ctx.try_identity()).is_some()
-    }
-
-    #[func]
-    fn local_identity_hex(&self) -> GString {
-        self.ctx
-            .as_ref()
-            .and_then(|ctx| ctx.try_identity())
-            .map(|id| {
-                let identity_hex = id.to_hex().to_string();
-                GString::from(identity_hex.as_str())
-            })
-            .unwrap_or_default()
-    }
-
-    #[func]
-    fn current_profile(&self) -> Dictionary<Variant, Variant> {
-        let mut out = Dictionary::<Variant, Variant>::new();
-        out.set("exists", false);
-
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        let Some(identity) = ctx.try_identity() else {
-            return out;
-        };
-
-        if let Some(profile) = ctx.db().player_profile().identity().find(&identity) {
-            out.set("exists", true);
-            out.set("identity", profile.identity.to_hex().to_string());
-            out.set("player_id", u64_to_i64(profile.player_id));
-            out.set("username", profile.username);
-        }
-
-        out
-    }
-
-    #[func]
-    fn local_player_id(&self) -> i64 {
-        let profile = self.current_profile();
-        let exists = profile
-            .get("exists")
-            .and_then(|v| v.try_to::<bool>().ok())
-            .unwrap_or(false);
-        if !exists {
-            return -1;
-        }
-
-        profile
-            .get("player_id")
-            .and_then(|v| v.try_to::<i64>().ok())
-            .unwrap_or(-1)
-    }
-
-    #[func]
-    fn local_username(&self) -> GString {
-        let profile = self.current_profile();
-        let exists = profile
-            .get("exists")
-            .and_then(|v| v.try_to::<bool>().ok())
-            .unwrap_or(false);
-        if !exists {
-            return GString::new();
-        }
-
-        profile
-            .get("username")
-            .and_then(|v| v.try_to::<GString>().ok())
-            .unwrap_or_default()
-    }
-
-    #[func]
-    fn local_runtime(&self) -> Dictionary<Variant, Variant> {
-        let mut out = Dictionary::<Variant, Variant>::new();
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        let profile = self.current_profile();
-        let exists = profile
-            .get("exists")
-            .and_then(|v| v.try_to::<bool>().ok())
-            .unwrap_or(false);
-        if !exists {
-            return out;
-        }
-
-        let player_id = profile
-            .get("player_id")
-            .and_then(|v| v.try_to::<i64>().ok())
-            .unwrap_or(-1);
-        if player_id < 0 {
-            return out;
-        }
-
-        if let Some(runtime) = ctx.db().player_runtime().player_id().find(&(player_id as u64)) {
-            let payload = serialize_player_runtime(ctx, &runtime);
-            out = payload_to_dictionary(&payload);
-        }
-
-        out
-    }
-
-    #[func]
-    fn get_player_profiles(&self) -> Array<Dictionary<Variant, Variant>> {
-        let mut out = Array::<Dictionary<Variant, Variant>>::new();
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        for row in ctx.db().player_profile().iter() {
-            let payload = row.to_db_payload();
-            out.push(&payload_to_dictionary(&payload));
-        }
-        out
-    }
-
-    #[func]
-    fn get_player_runtimes(&self) -> Array<Dictionary<Variant, Variant>> {
-        let mut out = Array::<Dictionary<Variant, Variant>>::new();
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        for row in ctx.db().player_runtime().iter() {
-            let payload = serialize_player_runtime(ctx, &row);
-            out.push(&payload_to_dictionary(&payload));
-        }
-        out
-    }
-
-    #[func]
-    fn get_contexts(&self) -> Array<Dictionary<Variant, Variant>> {
-        let mut out = Array::<Dictionary<Variant, Variant>>::new();
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        for row in ctx.db().context().iter() {
-            let payload = row.to_db_payload();
-            out.push(&payload_to_dictionary(&payload));
-        }
-        out
-    }
-
-    #[func]
-    fn get_parties(&self) -> Array<Dictionary<Variant, Variant>> {
-        let mut out = Array::<Dictionary<Variant, Variant>>::new();
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        for row in ctx.db().party().iter() {
-            let payload = row.to_db_payload();
-            out.push(&payload_to_dictionary(&payload));
-        }
-        out
-    }
-
-    #[func]
-    fn get_party_members(&self) -> Array<Dictionary<Variant, Variant>> {
-        let mut out = Array::<Dictionary<Variant, Variant>>::new();
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        for row in ctx.db().party_member().iter() {
-            let payload = row.to_db_payload();
-            out.push(&payload_to_dictionary(&payload));
-        }
-        out
-    }
-
-    #[func]
-    fn get_party_invitations(&self) -> Array<Dictionary<Variant, Variant>> {
-        let mut out = Array::<Dictionary<Variant, Variant>>::new();
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        for row in ctx.db().party_invitation().iter() {
-            let payload = row.to_db_payload();
-            out.push(&payload_to_dictionary(&payload));
-        }
-        out
-    }
-
-    #[func]
-    fn get_table_snapshot(&self, table: GString) -> Array<Dictionary<Variant, Variant>> {
-        match table.to_string().as_str() {
-            "player_profile" => self.get_player_profiles(),
-            "player_runtime" => self.get_player_runtimes(),
-            "context" => self.get_contexts(),
-            "party" => self.get_parties(),
-            "party_member" => self.get_party_members(),
-            "party_invitation" => self.get_party_invitations(),
-            _ => Array::<Dictionary<Variant, Variant>>::new(),
-        }
-    }
-
-    #[func]
-    fn query_table(
-        &self,
-        table: GString,
-        key: GString,
-        value: Variant,
-    ) -> Array<Dictionary<Variant, Variant>> {
-        let mut out = Array::<Dictionary<Variant, Variant>>::new();
-        let Some(ctx) = &self.ctx else {
-            return out;
-        };
-
-        let table = table.to_string();
-        let key = key.to_string();
-
-        let mut push_if_match = |payload: Vec<(String, DbValue)>| {
-            if payload_matches(&payload, key.as_str(), &value) {
-                out.push(&payload_to_dictionary(&payload));
-            }
-        };
-
-        match table.as_str() {
-            "player_profile" => {
-                for row in ctx.db().player_profile().iter() {
-                    push_if_match(row.to_db_payload());
-                }
-            }
-            "player_runtime" => {
-                for row in ctx.db().player_runtime().iter() {
-                    push_if_match(serialize_player_runtime(ctx, &row));
-                }
-            }
-            "context" => {
-                for row in ctx.db().context().iter() {
-                    push_if_match(row.to_db_payload());
-                }
-            }
-            "party" => {
-                for row in ctx.db().party().iter() {
-                    push_if_match(row.to_db_payload());
-                }
-            }
-            "party_member" => {
-                for row in ctx.db().party_member().iter() {
-                    push_if_match(row.to_db_payload());
-                }
-            }
-            "party_invitation" => {
-                for row in ctx.db().party_invitation().iter() {
-                    push_if_match(row.to_db_payload());
-                }
-            }
-            _ => {}
-        }
-
-        out
-    }
-
-    // -- Event drain -------------------------------------------------------
 
     fn drain_events(&mut self) {
         for event in self.core.drain() {
@@ -689,18 +297,37 @@ impl DatabaseService {
                 DbEvent::TableRow {
                     table,
                     event,
-                    payload,
+                    old_payload,
+                    new_payload,
                 } => {
-                    let payload = payload_to_dictionary(&payload);
+                    let old_payload_dict = old_payload
+                        .as_ref()
+                        .map(|p| payload_to_dictionary(p))
+                        .unwrap_or_default();
+                    let new_payload_dict = new_payload
+                        .as_ref()
+                        .map(|p| payload_to_dictionary(p))
+                        .unwrap_or_default();
+
+                    let payload = if !new_payload_dict.is_empty() {
+                        new_payload_dict.clone()
+                    } else {
+                        old_payload_dict.clone()
+                    };
+
                     let topic = format!("db.{table}.{event}");
                     self.signals().db_event().emit(topic.as_str(), &payload);
                     self.signals().table_row_event().emit(table, event, &payload);
+                    self.signals().table_row_change().emit(
+                        table,
+                        event,
+                        &old_payload_dict,
+                        &new_payload_dict,
+                    );
                 }
             }
         }
     }
-
-    // -- Generic reducer dispatch ------------------------------------------
 
     fn call_reducer_variants(&mut self, reducer_name: &'static str, values: &[Variant]) -> bool {
         let mut args = Array::<Variant>::new();
@@ -709,123 +336,21 @@ impl DatabaseService {
         }
         self.call_reducer(GString::from(reducer_name), args)
     }
-
-    #[func]
-    fn call_reducer(&mut self, reducer: GString, args: Array<Variant>) -> bool {
-        let reducer = reducer.to_string();
-        let Some(ctx) = self.require_connection(&reducer) else {
-            return false;
-        };
-        self.core.invoke_reducer(REDUCER_REGISTRY, ctx, &reducer, &args)
-    }
-
-    #[func]
-    fn reducers_metadata(&self) -> Array<Dictionary<Variant, Variant>> {
-        StdbServiceCore::reducers_metadata(REDUCER_REGISTRY)
-    }
-
-    // -- Typed callables (project-specific) --------------------------------
-
-    #[func]
-    fn login(&mut self, username: GString) -> bool {
-        let username = username.to_string().trim().to_string();
-        if username.is_empty() {
-            self.core.emit_error("register_or_login", "Username is empty.".to_string());
-            return false;
-        }
-        self.call_reducer_variants(
-            "register_or_login",
-            &[GString::from(username.as_str()).to_variant()],
-        )
-    }
-
-    #[func]
-    fn register_or_login(&mut self, username: GString) -> bool {
-        self.call_reducer_variants("register_or_login", &[username.to_variant()])
-    }
-
-    #[func]
-    fn logout(&mut self) -> bool {
-        self.call_reducer_variants("logout", &[])
-    }
-
-    #[func]
-    fn remove_account(&mut self) -> bool {
-        self.call_reducer_variants("remove_account", &[])
-    }
-
-    #[func]
-    fn update_transform(&mut self, position: GVector2, rotation: f64) -> bool {
-        self.call_reducer_variants(
-            "update_transform",
-            &[position.to_variant(), rotation.to_variant()],
-        )
-    }
-
-    // -- Signals -----------------------------------------------------------
-
-    #[signal]
-    fn db_event(topic: GString, payload: Dictionary<Variant, Variant>);
-
-    #[signal]
-    fn reducer_result(reducer: GString, success: bool, error: GString);
-
-    #[signal]
-    fn table_row_event(table: GString, event: GString, payload: Dictionary<Variant, Variant>);
-
-    #[signal]
-    fn connected(identity_hex: GString);
-
-    #[signal]
-    fn connection_error(message: GString);
-
-    #[signal]
-    fn disconnected(reason: GString);
 }
+
+include!(concat!(env!("OUT_DIR"), "/db_godot_api_impl_generated.rs"));
 
 fn u64_to_i64(v: u64) -> i64 {
     i64::try_from(v).unwrap_or(i64::MAX)
 }
 
-fn payload_matches(payload: &[(String, DbValue)], key: &str, expected: &Variant) -> bool {
-    for (k, v) in payload {
-        if k == key {
-            return db_value_matches(v, expected);
-        }
+fn variant_to_u64(v: &Variant) -> Option<u64> {
+    if let Ok(value) = v.try_to::<i64>() {
+        return u64::try_from(value).ok();
     }
-    false
+    None
 }
 
-fn db_value_matches(value: &DbValue, expected: &Variant) -> bool {
-    match value {
-        DbValue::Str(v) => expected
-            .try_to::<GString>()
-            .map(|s| s.to_string() == *v)
-            .unwrap_or(false),
-        DbValue::F64(v) => {
-            if let Ok(e) = expected.try_to::<f64>() {
-                return (e - *v).abs() < 1e-9;
-            }
-            if let Ok(e) = expected.try_to::<i64>() {
-                return ((e as f64) - *v).abs() < 1e-9;
-            }
-            false
-        }
-        DbValue::I64(v) => {
-            if let Ok(e) = expected.try_to::<i64>() {
-                return e == *v;
-            }
-            if let Ok(e) = expected.try_to::<f64>() {
-                return (e - (*v as f64)).abs() < 1e-9;
-            }
-            false
-        }
-        DbValue::Bool(v) => expected.try_to::<bool>().map(|b| b == *v).unwrap_or(false),
-        DbValue::Vec2 { x, y } => expected
-            .try_to::<GVector2>()
-            .map(|vec| {
-                (vec.x as f32 - *x).abs() < f32::EPSILON && (vec.y as f32 - *y).abs() < f32::EPSILON
-            })
-            .unwrap_or(false),
-    }
+fn variant_to_string(v: &Variant) -> Option<String> {
+    v.try_to::<GString>().ok().map(|s| s.to_string())
 }

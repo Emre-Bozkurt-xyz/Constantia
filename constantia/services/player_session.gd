@@ -1,5 +1,9 @@
 extends Node
 
+# Canonical gameplay-facing session source of truth.
+# Other scripts should read local player identity/profile/runtime from this
+# singleton instead of querying Auth/DB independently.
+
 signal session_ready
 signal session_updated
 signal session_cleared
@@ -15,6 +19,7 @@ var player_id: int = -1
 var username: String = ""
 var runtime: Dictionary = {}
 var token_data: Dictionary = {}
+var login_source: String = "none" # "oauth" | "resume" | "none"
 
 func _ready() -> void:
 	Auth.auth_login_succeeded.connect(_on_auth_login_succeeded)
@@ -38,13 +43,13 @@ func _exit_tree() -> void:
 
 func refresh_from_db() -> void:
 	identity_hex = String(DB.local_identity_hex())
-	var profile := DB.current_profile()
-	profile_ready = bool(profile.get("exists", false))
+	var profile = DB.tables.player_profile.find("identity", identity_hex)
+	profile_ready = not profile.is_empty()
 
 	if profile_ready:
 		player_id = int(profile.get("player_id", -1))
 		username = String(profile.get("username", ""))
-		runtime = DB.local_runtime()
+		runtime = DB.tables.player_runtime.find("player_id", player_id)
 		session_updated.emit()
 		session_ready.emit()
 	else:
@@ -60,12 +65,14 @@ func get_query_baseline() -> Dictionary:
 		"identity_hex": identity_hex,
 		"player_id": player_id,
 		"username": username,
+		"login_source": login_source,
 	}
 
 func _on_auth_login_succeeded(identity: String, token: Dictionary) -> void:
 	authenticated = true
 	identity_hex = identity
 	token_data = token.duplicate(true)
+	login_source = "oauth" if not token_data.is_empty() else "resume"
 
 func _on_db_connected(_identity_hex: String) -> void:
 	authenticated = true
@@ -83,6 +90,7 @@ func _on_db_disconnected(_reason: String) -> void:
 	username = ""
 	runtime = {}
 	token_data = {}
+	login_source = "none"
 	session_cleared.emit()
 
 func _on_table_row_event(table: String, _event_name: String, payload: Dictionary) -> void:

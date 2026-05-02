@@ -32,7 +32,8 @@ pub enum DbEvent {
     TableRow {
         table: &'static str,
         event: &'static str,
-        payload: Vec<(String, DbValue)>,
+        old_payload: Option<Vec<(String, DbValue)>>,
+        new_payload: Option<Vec<(String, DbValue)>>,
     },
 }
 
@@ -65,12 +66,14 @@ pub fn send_table_row(
     tx: &Sender<DbEvent>,
     table: &'static str,
     event: &'static str,
-    payload: Vec<(String, DbValue)>,
+    old_payload: Option<Vec<(String, DbValue)>>,
+    new_payload: Option<Vec<(String, DbValue)>>,
 ) {
     let _ = tx.send(DbEvent::TableRow {
         table,
         event,
-        payload,
+        old_payload,
+        new_payload,
     });
 }
 

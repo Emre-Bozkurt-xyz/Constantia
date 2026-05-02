@@ -2,7 +2,81 @@ extends AuthFlowBase
 class_name DesktopAuthFlow
 
 const OAUTH2_PKCE_SCRIPT := preload("res://addons/OAuth2Plugin/util/OAuth2PKCE.gd")
-const LOOPBACK_RESPONSE_HTML := "<html><body><h1>Login complete</h1><p>You can close this tab and return to the game.</p></body></html>"
+const LOOPBACK_RESPONSE_HTML := """
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Login Complete</title>
+	<style>
+		:root {
+			--bg: #0b1020;
+			--card: #121a30;
+			--text: #eef3ff;
+			--muted: #9db0d6;
+			--accent: #22c55e;
+			--ring: rgba(34, 197, 94, 0.35);
+		}
+		* { box-sizing: border-box; }
+		html, body { height: 100%; }
+		body {
+			margin: 0;
+			font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+			color: var(--text);
+			background:
+				radial-gradient(1200px 800px at 20% -10%, #1f2a4f 0%, transparent 60%),
+				radial-gradient(900px 600px at 100% 100%, #173a31 0%, transparent 50%),
+				var(--bg);
+			display: grid;
+			place-items: center;
+			padding: 20px;
+		}
+		.card {
+			width: min(560px, 100%);
+			background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+			border: 1px solid rgba(255,255,255,0.08);
+			border-radius: 16px;
+			box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+			padding: 26px 24px;
+			text-align: center;
+		}
+		.badge {
+			width: 48px;
+			height: 48px;
+			border-radius: 50%;
+			margin: 0 auto 14px;
+			display: grid;
+			place-items: center;
+			background: rgba(34, 197, 94, 0.14);
+			box-shadow: 0 0 0 6px var(--ring);
+			color: var(--accent);
+			font-size: 24px;
+			font-weight: 700;
+		}
+		h1 {
+			margin: 0 0 8px;
+			font-size: clamp(24px, 3.2vw, 32px);
+			line-height: 1.15;
+			letter-spacing: 0.2px;
+		}
+		p {
+			margin: 0;
+			color: var(--muted);
+			font-size: clamp(14px, 2.2vw, 16px);
+			line-height: 1.55;
+		}
+	</style>
+</head>
+<body>
+	<main class="card" role="main" aria-live="polite">
+		<div class="badge" aria-hidden="true">✓</div>
+		<h1>Login complete</h1>
+		<p>You can close this tab and return to the game.</p>
+	</main>
+</body>
+</html>
+"""
 
 @export var default_redirect_host: String = "127.0.0.1"
 @export var default_redirect_port: int = 8765
@@ -165,6 +239,7 @@ func _on_token_request_completed(result, response_code, _headers, body) -> void:
 		auth_error.emit(String(data.get("error_description", "Token Error")))
 		return
 
+	_save_token(data)
 	auth_success.emit(data)
 
 func _start_listener() -> bool:

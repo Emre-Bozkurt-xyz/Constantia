@@ -2,8 +2,8 @@ extends Control
 
 @onready var username: LineEdit = %Username
 @onready var submit_btn: Button = %SubmitBtn
-@onready var username_label: Label = $UsernameLabel
-@onready var status_label: Label = $StatusLabel
+@onready var username_label: Label = %UsernameLabel
+@onready var status_label: Label = %StatusLabel
 
 var _pending_username: String = ""
 const NEXT_SCENE_NAME := "lobby"
@@ -16,14 +16,20 @@ enum LoginStep {
 var _step: LoginStep = LoginStep.AUTH
 const PROFILE_SYNC_ATTEMPTS := 20
 const PROFILE_SYNC_DELAY_SEC := 0.1
+const DELAY_TO_CONTINUE_ON_RESUME := 1.0
+const DELAY_TO_WELCOME_MSG_ON_RESUME := 0.5
 
 func _ready() -> void:
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_apply_step(LoginStep.AUTH)
 	submit_btn.pressed.connect(_on_submit_pressed)
 	Auth.auth_login_started.connect(_on_auth_login_started)
 	Auth.auth_login_failed.connect(_on_auth_login_failed)
 	Auth.auth_login_succeeded.connect(_on_auth_login_succeeded)
 	DB.reducer_result.connect(_on_db_reducer_result)
+	
+	# Auto-login if saved session exists (deferred to allow Auth to initialize)
+	call_deferred(&"_check_auto_login")
 
 func _exit_tree() -> void:
 	if Auth.auth_login_started.is_connected(_on_auth_login_started):
@@ -49,7 +55,7 @@ func _on_submit_pressed():
 		return
 
 	submit_btn.disabled = true
-	if not DB.login(_pending_username):
+	if not DB.reducers.register_or_login(_pending_username):
 		_on_auth_login_failed("Failed to submit register_or_login reducer.")
 		return
 	submit_btn.text = "Creating profile..."
@@ -62,11 +68,19 @@ func _on_auth_login_started() -> void:
 func _on_auth_login_failed(reason: String) -> void:
 	submit_btn.disabled = false
 	if _step == LoginStep.AUTH:
-		submit_btn.text = "Continue"
+		submit_btn.text = "Login"
 	else:
 		submit_btn.text = "Create Profile"
-	_set_status("Login failed: %s" % reason, true)
+	_set_status(_format_login_failure(reason), true)
 	push_warning("Login failed: %s" % reason)
+
+func _format_login_failure(reason: String) -> String:
+	var r := reason.to_lower()
+	if "trouble reaching the game server" in r:
+		return "Login failed: Trouble reaching the game server."
+	if "failed to connect" in r or "connection refused" in r or "timed out" in r or "timeout" in r:
+		return "Login failed: Trouble reaching the game server."
+	return "Login failed: %s" % reason
 
 func _on_auth_login_succeeded(identity_hex: String, token_data: Dictionary) -> void:
 	await _resolve_profile_or_setup(identity_hex, token_data)
@@ -87,7 +101,7 @@ func _resolve_username(token_data: Dictionary) -> String:
 
 	var claim_order := ["preferred_username", "nickname", "name", "email", "sub"]
 	for key in claim_order:
-		var value := String(token_data.get(key, "")).strip_edges()
+		var value: String = token_data.get(key, "").strip_edges()
 		if not value.is_empty():
 			if key == "email":
 				return value.split("@")[0]
@@ -96,13 +110,15 @@ func _resolve_username(token_data: Dictionary) -> String:
 	return "player"
 
 func _resolve_profile_or_setup(identity_hex: String, token_data: Dictionary) -> void:
-	_set_status("Syncing profile...")
+	_set_status("Logging you in...")
 	for _i in range(PROFILE_SYNC_ATTEMPTS):
-		var profile := DB.current_profile()
-		var exists := bool(profile.get("exists", false))
-		var profile_identity := String(profile.get("identity", ""))
+		var profile = DB.tables.player_profile.find("identity", identity_hex)
+		var exists = not profile.is_empty()
+		var profile_identity: String = profile.get("identity", "")
 		if exists and (identity_hex.is_empty() or profile_identity == identity_hex):
-			_set_status("Welcome back. Entering game...")
+			await get_tree().create_timer(DELAY_TO_WELCOME_MSG_ON_RESUME).timeout
+			_set_status("Welcome back " + PlayerSession.username + ". Entering game...")
+			await get_tree().create_timer(DELAY_TO_CONTINUE_ON_RESUME).timeout
 			_go_to_next_scene()
 			return
 
@@ -143,3 +159,10 @@ func _set_status(message: String, is_error: bool = false) -> void:
 		return
 	status_label.text = message
 	status_label.modulate = Color(1.0, 0.45, 0.45) if is_error else Color(0.85, 0.95, 1.0)
+
+func _check_auto_login() -> void:
+	if Auth.auto_login_if_available():
+		_set_status("Resuming saved session...")
+		submit_btn.text = "Logging in..."
+		submit_btn.disabled = true
+		Auth.begin_login()

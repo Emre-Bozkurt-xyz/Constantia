@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 DB="*res://services/database_global.gd"
 Auth="*res://services/auth_global.gd"
 PlayerSession="*res://services/player_session.gd"
+Global="*uid://lpwpkgyvsvx7"
 
 [editor_plugins]
 
