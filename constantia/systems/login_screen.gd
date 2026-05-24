@@ -2,6 +2,7 @@ extends Control
 
 @onready var username: LineEdit = %Username
 @onready var submit_btn: Button = %SubmitBtn
+@onready var use_different_account_btn: Button = %UseDifferentAccountBtn
 @onready var username_label: Label = %UsernameLabel
 @onready var status_label: Label = %StatusLabel
 
@@ -23,6 +24,7 @@ func _ready() -> void:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_apply_step(LoginStep.AUTH)
 	submit_btn.pressed.connect(_on_submit_pressed)
+	use_different_account_btn.pressed.connect(_on_use_different_account_pressed)
 	Auth.auth_login_started.connect(_on_auth_login_started)
 	Auth.auth_login_failed.connect(_on_auth_login_failed)
 	Auth.auth_login_succeeded.connect(_on_auth_login_succeeded)
@@ -67,6 +69,7 @@ func _on_auth_login_started() -> void:
 
 func _on_auth_login_failed(reason: String) -> void:
 	submit_btn.disabled = false
+	use_different_account_btn.visible = false
 	if _step == LoginStep.AUTH:
 		submit_btn.text = "Login"
 	else:
@@ -76,6 +79,8 @@ func _on_auth_login_failed(reason: String) -> void:
 
 func _format_login_failure(reason: String) -> String:
 	var r := reason.to_lower()
+	if _is_already_online_error(reason):
+		return "That account is already online in another client. Close that session and try again, or use a different account."
 	if "trouble reaching the game server" in r:
 		return "Login failed: Trouble reaching the game server."
 	if "failed to connect" in r or "connection refused" in r or "timed out" in r or "timeout" in r:
@@ -90,10 +95,29 @@ func _on_db_reducer_result(reducer: String, success: bool, error: String) -> voi
 		return
 
 	if not success:
+		if _is_already_online_error(error):
+			_on_account_already_online(error)
+			return
 		_on_auth_login_failed(error)
 		return
 
 	_go_to_next_scene()
+
+func _on_account_already_online(error: String) -> void:
+	DB.disconnect()
+	submit_btn.disabled = false
+	submit_btn.text = "Try Again"
+	use_different_account_btn.visible = true
+	_set_status(_format_login_failure(error), true)
+
+func _on_use_different_account_pressed() -> void:
+	use_different_account_btn.visible = false
+	submit_btn.disabled = false
+	submit_btn.text = "Login"
+	_pending_username = ""
+	DB.disconnect()
+	Auth.clear_local_login_credentials()
+	_set_status("Local login was cleared. Press Login to choose another account.")
 
 func _resolve_username(token_data: Dictionary) -> String:
 	if not _pending_username.is_empty():
@@ -116,10 +140,14 @@ func _resolve_profile_or_setup(identity_hex: String, token_data: Dictionary) -> 
 		var exists = not profile.is_empty()
 		var profile_identity: String = profile.get("identity", "")
 		if exists and (identity_hex.is_empty() or profile_identity == identity_hex):
-			await get_tree().create_timer(DELAY_TO_WELCOME_MSG_ON_RESUME).timeout
-			_set_status("Welcome back " + PlayerSession.username + ". Entering game...")
-			await get_tree().create_timer(DELAY_TO_CONTINUE_ON_RESUME).timeout
-			_go_to_next_scene()
+			var existing_username := String(profile.get("username", "")).strip_edges()
+			if existing_username.is_empty():
+				break
+
+			_pending_username = existing_username
+			_set_status("Welcome back %s. Claiming session..." % existing_username)
+			if not DB.reducers.register_or_login(existing_username):
+				_on_auth_login_failed("Failed to submit register_or_login reducer.")
 			return
 
 		await get_tree().create_timer(PROFILE_SYNC_DELAY_SEC).timeout
@@ -142,6 +170,7 @@ func _go_to_next_scene() -> void:
 
 func _apply_step(step: LoginStep) -> void:
 	_step = step
+	use_different_account_btn.visible = false
 	if step == LoginStep.AUTH:
 		username.visible = false
 		username_label.visible = false
@@ -153,6 +182,9 @@ func _apply_step(step: LoginStep) -> void:
 		submit_btn.text = "Create Profile"
 		submit_btn.disabled = false
 		username.grab_focus()
+
+func _is_already_online_error(reason: String) -> bool:
+	return "already online" in reason.to_lower()
 
 func _set_status(message: String, is_error: bool = false) -> void:
 	if status_label == null:

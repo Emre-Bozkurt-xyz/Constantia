@@ -1,0 +1,59 @@
+[gd_scene format=3 uid="uid://c8b3s7o7p2q4u"]
+
+[ext_resource type="Script" uid="uid://cco8rjfd7mwpc" path="res://systems/player/remote_player.gd" id="1_5yhww"]
+[ext_resource type="PackedScene" uid="uid://cp737jgd7x3s4" path="res://assets/characters/chibi/chibi.tscn" id="2_chibi"]
+[ext_resource type="Script" uid="uid://bk82owsby2abs" path="res://systems/player/player_animation_controller.gd" id="3_anim"]
+[ext_resource type="Script" uid="uid://1skiwtm0dhqj" path="res://systems/player/components/snapshot_interpolation_component.gd" id="4_snapshot"]
+[ext_resource type="Script" uid="uid://h7pim22re7wc" path="res://systems/player/components/remote_visual_state_component.gd" id="5_visual_state"]
+[ext_resource type="Script" path="res://systems/cosmetics/cosmetics_component.gd" id="6_cosmetics"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_l8x5o"]
+radius = 0.7324219
+height = 5.0869384
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_debug"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_debug"]
+transparency = 1
+albedo_color = Color(0.49, 0.6, 1, 0.22)
+
+[node name="RemotePlayer" type="CharacterBody3D" unique_id=1918957172 node_paths=PackedStringArray("snapshot_interpolation_component", "visual_state_component")]
+script = ExtResource("1_5yhww")
+snapshot_interpolation_component = NodePath("Components/SnapshotInterpolation")
+visual_state_component = NodePath("Components/RemoteVisualState")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1417422093]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.481548, 0)
+shape = SubResource("CapsuleShape3D_l8x5o")
+
+[node name="VisualRoot" type="Node3D" parent="." unique_id=1142395478]
+
+[node name="chibi" parent="VisualRoot" unique_id=236619901 instance=ExtResource("2_chibi")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+
+[node name="DebugColliderMesh" type="MeshInstance3D" parent="." unique_id=1572768467]
+visible = false
+mesh = SubResource("CapsuleMesh_debug")
+surface_material_override/0 = SubResource("StandardMaterial3D_debug")
+
+[node name="AnimationController" type="Node" parent="." unique_id=1331146341 node_paths=PackedStringArray("model_controller")]
+script = ExtResource("3_anim")
+model_controller = NodePath("../VisualRoot/chibi/ModelController")
+
+[node name="Components" type="Node" parent="." unique_id=1503649643]
+
+[node name="SnapshotInterpolation" type="Node" parent="Components" unique_id=1762837331 node_paths=PackedStringArray("body", "animation_controller", "visual_state_component")]
+script = ExtResource("4_snapshot")
+body = NodePath("../..")
+animation_controller = NodePath("../../AnimationController")
+visual_state_component = NodePath("../RemoteVisualState")
+
+[node name="RemoteVisualState" type="Node" parent="Components" unique_id=1848240050 node_paths=PackedStringArray("animation_controller")]
+script = ExtResource("5_visual_state")
+animation_controller = NodePath("../../AnimationController")
+
+[node name="Cosmetics" type="Node" parent="Components" node_paths=PackedStringArray("model_controller")]
+script = ExtResource("6_cosmetics")
+model_controller = NodePath("../../VisualRoot/chibi/ModelController")

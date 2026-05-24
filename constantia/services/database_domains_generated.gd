@@ -55,34 +55,38 @@ class TableDomain:
 class TablesDomain:
 	extends RefCounted
 
-	var context: TableDomain
+	var admin_grant: TableDomain
 	var goal_instance: TableDomain
 	var goal: TableDomain
 	var party_invitation: TableDomain
 	var party_member: TableDomain
 	var party: TableDomain
+	var player_presence: TableDomain
 	var player_profile: TableDomain
-	var player_runtime: TableDomain
 	var quest_challenger: TableDomain
 	var quest: TableDomain
+	var space_definition: TableDomain
+	var world_instance: TableDomain
 
 	func _init(db) -> void:
-		context = TableDomain.new(db, "context", PackedStringArray(["context_id", "name"]))
+		admin_grant = TableDomain.new(db, "admin_grant", PackedStringArray(["player_id"]))
 		goal_instance = TableDomain.new(db, "goal_instance", PackedStringArray([]))
 		goal = TableDomain.new(db, "goal", PackedStringArray(["goal_id"]))
 		party_invitation = TableDomain.new(db, "party_invitation", PackedStringArray(["invitation_id"]))
 		party_member = TableDomain.new(db, "party_member", PackedStringArray(["player_id"]))
 		party = TableDomain.new(db, "party", PackedStringArray(["party_id"]))
+		player_presence = TableDomain.new(db, "player_presence", PackedStringArray(["player_id"]))
 		player_profile = TableDomain.new(db, "player_profile", PackedStringArray(["identity", "player_id", "username"]))
-		player_runtime = TableDomain.new(db, "player_runtime", PackedStringArray(["player_id"]))
 		quest_challenger = TableDomain.new(db, "quest_challenger", PackedStringArray([]))
 		quest = TableDomain.new(db, "quest", PackedStringArray(["quest_id"]))
+		space_definition = TableDomain.new(db, "space_definition", PackedStringArray(["space_id", "key"]))
+		world_instance = TableDomain.new(db, "world_instance", PackedStringArray(["instance_id"]))
 
 
 	func _dispatch_row_event(table_name: String, event_name: String, old_row: Dictionary, new_row: Dictionary) -> void:
 		match table_name:
-			"context":
-				context._dispatch_row_event(event_name, old_row, new_row)
+			"admin_grant":
+				admin_grant._dispatch_row_event(event_name, old_row, new_row)
 			"goal_instance":
 				goal_instance._dispatch_row_event(event_name, old_row, new_row)
 			"goal":
@@ -93,14 +97,18 @@ class TablesDomain:
 				party_member._dispatch_row_event(event_name, old_row, new_row)
 			"party":
 				party._dispatch_row_event(event_name, old_row, new_row)
+			"player_presence":
+				player_presence._dispatch_row_event(event_name, old_row, new_row)
 			"player_profile":
 				player_profile._dispatch_row_event(event_name, old_row, new_row)
-			"player_runtime":
-				player_runtime._dispatch_row_event(event_name, old_row, new_row)
 			"quest_challenger":
 				quest_challenger._dispatch_row_event(event_name, old_row, new_row)
 			"quest":
 				quest._dispatch_row_event(event_name, old_row, new_row)
+			"space_definition":
+				space_definition._dispatch_row_event(event_name, old_row, new_row)
+			"world_instance":
+				world_instance._dispatch_row_event(event_name, old_row, new_row)
 			_:
 				pass
 
@@ -109,15 +117,49 @@ class ReducersDomain:
 	extends RefCounted
 
 	signal reducer_result(reducer_name: String, success: bool, error: String)
+	signal create_instance_result(success: bool, error: String)
+	signal delete_space_definition_result(success: bool, error: String)
+	signal enter_app_lobby_at_result(success: bool, error: String)
+	signal enter_app_lobby_result(success: bool, error: String)
+	signal enter_instance_at_result(success: bool, error: String)
+	signal enter_instance_result(success: bool, error: String)
+	signal grant_admin_result(success: bool, error: String)
+	signal leave_instance_result(success: bool, error: String)
 	signal logout_result(success: bool, error: String)
 	signal register_or_login_result(success: bool, error: String)
 	signal remove_account_result(success: bool, error: String)
+	signal revoke_admin_result(success: bool, error: String)
 	signal update_transform_result(success: bool, error: String)
+	signal upsert_space_definition_result(success: bool, error: String)
 
 	var _db
 
 	func _init(db) -> void:
 		_db = db
+
+	func create_instance(space_key: String, parent_instance_id: int) -> bool:
+		return _db.call_reducer("create_instance", [space_key, parent_instance_id])
+
+	func delete_space_definition(key: String) -> bool:
+		return _db.call_reducer("delete_space_definition", [key])
+
+	func enter_app_lobby_at(position: Vector3, rotation: float) -> bool:
+		return _db.call_reducer("enter_app_lobby_at", [position, rotation])
+
+	func enter_app_lobby() -> bool:
+		return _db.call_reducer("enter_app_lobby", [])
+
+	func enter_instance_at(instance_id: int, position: Vector3, rotation: float) -> bool:
+		return _db.call_reducer("enter_instance_at", [instance_id, position, rotation])
+
+	func enter_instance(instance_id: int) -> bool:
+		return _db.call_reducer("enter_instance", [instance_id])
+
+	func grant_admin(username: String, role: String) -> bool:
+		return _db.call_reducer("grant_admin", [username, role])
+
+	func leave_instance() -> bool:
+		return _db.call_reducer("leave_instance", [])
 
 	func logout() -> bool:
 		return _db.call_reducer("logout", [])
@@ -128,19 +170,45 @@ class ReducersDomain:
 	func remove_account() -> bool:
 		return _db.call_reducer("remove_account", [])
 
-	func update_transform(position: Vector2, rotation: float) -> bool:
+	func revoke_admin(username: String) -> bool:
+		return _db.call_reducer("revoke_admin", [username])
+
+	func update_transform(position: Vector3, rotation: float) -> bool:
 		return _db.call_reducer("update_transform", [position, rotation])
+
+	func upsert_space_definition(key: String, kind: String, display_name: String, scene_path: String) -> bool:
+		return _db.call_reducer("upsert_space_definition", [key, kind, display_name, scene_path])
 
 	func _dispatch_result(reducer_name: String, success: bool, error: String) -> void:
 		emit_signal("reducer_result", reducer_name, success, error)
 		match reducer_name:
+			"create_instance":
+				emit_signal("create_instance_result", success, error)
+			"delete_space_definition":
+				emit_signal("delete_space_definition_result", success, error)
+			"enter_app_lobby_at":
+				emit_signal("enter_app_lobby_at_result", success, error)
+			"enter_app_lobby":
+				emit_signal("enter_app_lobby_result", success, error)
+			"enter_instance_at":
+				emit_signal("enter_instance_at_result", success, error)
+			"enter_instance":
+				emit_signal("enter_instance_result", success, error)
+			"grant_admin":
+				emit_signal("grant_admin_result", success, error)
+			"leave_instance":
+				emit_signal("leave_instance_result", success, error)
 			"logout":
 				emit_signal("logout_result", success, error)
 			"register_or_login":
 				emit_signal("register_or_login_result", success, error)
 			"remove_account":
 				emit_signal("remove_account_result", success, error)
+			"revoke_admin":
+				emit_signal("revoke_admin_result", success, error)
 			"update_transform":
 				emit_signal("update_transform_result", success, error)
+			"upsert_space_definition":
+				emit_signal("upsert_space_definition_result", success, error)
 			_:
 				pass

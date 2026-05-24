@@ -31,7 +31,6 @@ pub struct GoalInstance {
     pub completed: bool,
 }
 
-
 #[spacetimedb::table(accessor = quest_challenger, public)]
 pub struct QuestChallenger {
     pub quest_id: u64,

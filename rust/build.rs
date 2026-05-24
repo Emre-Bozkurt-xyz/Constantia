@@ -36,16 +36,36 @@ fn main() {
     let reducers = parse_reducer_names(&mod_contents);
 
     for table in &tables {
-        println!("cargo:rerun-if-changed={}", module_bindings_dir.join(format!("{}_table.rs", table)).display());
-        println!("cargo:rerun-if-changed={}", module_bindings_dir.join(format!("{}_type.rs", table)).display());
+        println!(
+            "cargo:rerun-if-changed={}",
+            module_bindings_dir
+                .join(format!("{}_table.rs", table))
+                .display()
+        );
+        println!(
+            "cargo:rerun-if-changed={}",
+            module_bindings_dir
+                .join(format!("{}_type.rs", table))
+                .display()
+        );
     }
     for reducer in &reducers {
-        println!("cargo:rerun-if-changed={}", module_bindings_dir.join(format!("{}_reducer.rs", reducer)).display());
+        println!(
+            "cargo:rerun-if-changed={}",
+            module_bindings_dir
+                .join(format!("{}_reducer.rs", reducer))
+                .display()
+        );
     }
 
     let unique_keys = tables
         .iter()
-        .map(|table| (table.clone(), parse_unique_keys(&module_bindings_dir.join(format!("{}_table.rs", table)))))
+        .map(|table| {
+            (
+                table.clone(),
+                parse_unique_keys(&module_bindings_dir.join(format!("{}_table.rs", table))),
+            )
+        })
         .collect::<BTreeMap<_, _>>();
 
     let table_has_update = tables
@@ -79,8 +99,8 @@ fn main() {
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
     let generated_path = out_dir.join("db_schema_generated.rs");
-    fs::write(
-        generated_path,
+    write_if_changed(
+        &generated_path,
         render_generated(
             &tables,
             &reducers,
@@ -88,25 +108,36 @@ fn main() {
             &table_field_types,
             &table_has_update,
         ),
-    )
-    .expect("write db_schema_generated.rs");
+    );
 
     let reducer_registry_path = out_dir.join("reducer_registry_generated.rs");
-    fs::write(reducer_registry_path, render_reducer_registry(&reducer_specs))
-        .expect("write reducer_registry_generated.rs");
+    write_if_changed(
+        &reducer_registry_path,
+        render_reducer_registry(&reducer_specs),
+    );
 
     let godot_api_path = out_dir.join("db_godot_api_impl_generated.rs");
-    fs::write(
-        godot_api_path,
-        render_godot_api_impl(base_methods.as_str(), auto_methods.as_str(), custom_methods.as_str()),
-    )
-    .expect("write db_godot_api_impl_generated.rs");
+    write_if_changed(
+        &godot_api_path,
+        render_godot_api_impl(
+            base_methods.as_str(),
+            auto_methods.as_str(),
+            custom_methods.as_str(),
+        ),
+    );
 
-    fs::write(
+    write_if_changed(
         &domains_gd_path,
         render_domains_gd(&tables, &unique_keys, &reducer_specs),
-    )
-    .expect("write database_domains_generated.gd");
+    );
+}
+
+fn write_if_changed(path: &PathBuf, contents: String) {
+    if fs::read_to_string(path).is_ok_and(|existing| existing == contents) {
+        return;
+    }
+
+    fs::write(path, contents).unwrap_or_else(|err| panic!("write {}: {err}", path.display()));
 }
 
 fn parse_table_names(contents: &str) -> Vec<String> {
@@ -174,7 +205,8 @@ fn parse_table_field_types(path: &PathBuf) -> BTreeMap<String, String> {
             break;
         }
         if in_struct && trimmed.starts_with("pub ") {
-            let Some((name_part, ty_part)) = trimmed.trim_start_matches("pub ").split_once(':') else {
+            let Some((name_part, ty_part)) = trimmed.trim_start_matches("pub ").split_once(':')
+            else {
                 continue;
             };
             let field_name = name_part.trim().to_string();
@@ -245,7 +277,10 @@ fn render_generated(
     out.push_str("pub(crate) fn generated_get_table_snapshot(service: &DatabaseService, table: &str) -> Array<Dictionary<Variant, Variant>> {\n");
     out.push_str("    match table {\n");
     for table in tables {
-        out.push_str(&format!("        \"{}\" => generated_snapshot_{}(service),\n", table, table));
+        out.push_str(&format!(
+            "        \"{}\" => generated_snapshot_{}(service),\n",
+            table, table
+        ));
     }
     out.push_str("        _ => Array::<Dictionary<Variant, Variant>>::new(),\n");
     out.push_str("    }\n");
@@ -254,13 +289,18 @@ fn render_generated(
     out.push_str("pub(crate) fn generated_query_table(service: &DatabaseService, table: &str, key: &str, value: &Variant) -> Array<Dictionary<Variant, Variant>> {\n");
     out.push_str("    match table {\n");
     for table in tables {
-        out.push_str(&format!("        \"{}\" => generated_query_{}(service, key, value),\n", table, table));
+        out.push_str(&format!(
+            "        \"{}\" => generated_query_{}(service, key, value),\n",
+            table, table
+        ));
     }
     out.push_str("        _ => Array::<Dictionary<Variant, Variant>>::new(),\n");
     out.push_str("    }\n");
     out.push_str("}\n\n");
 
-    out.push_str("pub(crate) fn generated_register_callbacks(ctx: &DbConnection, tx: Sender<DbEvent>) {\n");
+    out.push_str(
+        "pub(crate) fn generated_register_callbacks(ctx: &DbConnection, tx: Sender<DbEvent>) {\n",
+    );
     for table in tables {
         let row_ty = table_struct_name(table);
         let has_update = table_has_update.get(table).copied().unwrap_or(false);
@@ -273,8 +313,8 @@ fn render_generated(
         out.push_str("        tx,\n");
         out.push_str(&format!("        {},\n", table));
         out.push_str(&format!("        {},\n", row_ty));
-        if table == "player_runtime" {
-            out.push_str("        |event: &EventContext, row: &PlayerRuntime| serialize_player_runtime(event, row),\n");
+        if table == "player_presence" {
+            out.push_str("        |event: &EventContext, row: &PlayerPresence| serialize_player_presence(event, row),\n");
         } else {
             out.push_str(&format!(
                 "        |_ctx: &EventContext, row: &{}| generated_payload_{}(row),\n",
@@ -290,7 +330,7 @@ fn render_generated(
         let struct_name = table_struct_name(table);
         let field_types = table_field_types.get(table).cloned().unwrap_or_default();
 
-        if table != "player_runtime" {
+        if table != "player_presence" {
             out.push_str(&format!(
                 "fn generated_payload_{}(row: &{}) -> Vec<(String, DbValue)> {{\n",
                 table, struct_name
@@ -342,10 +382,10 @@ fn render_generated(
                         "    payload.push((\"{}\".to_string(), DbValue::Str(row.{}.to_hex().to_string())));\n",
                         field, field
                     ));
-                } else if ty.ends_with("Vector2") {
+                } else if ty.ends_with("Vector3") {
                     out.push_str(&format!(
-                        "    payload.push((\"{}\".to_string(), DbValue::Vec2 {{ x: row.{}.x, y: row.{}.y }}));\n",
-                        field, field, field
+                        "    payload.push((\"{}\".to_string(), DbValue::Vec3 {{ x: row.{}.x, y: row.{}.y, z: row.{}.z }}));\n",
+                        field, field, field, field
                     ));
                 } else if ty == "Option<u64>" {
                     out.push_str(&format!(
@@ -387,11 +427,14 @@ fn render_generated(
         out.push_str("        return out;\n");
         out.push_str("    };\n");
         out.push_str(&format!("    for row in ctx.db().{}().iter() {{\n", table));
-        if table == "player_runtime" {
-            out.push_str("        let payload = serialize_player_runtime(ctx, &row);\n");
+        if table == "player_presence" {
+            out.push_str("        let payload = serialize_player_presence(ctx, &row);\n");
             out.push_str("        out.push(&payload_to_dictionary(&payload));\n");
         } else {
-            out.push_str(&format!("        out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n", table));
+            out.push_str(&format!(
+                "        out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n",
+                table
+            ));
         }
         out.push_str("    }\n");
         out.push_str("    out\n");
@@ -424,43 +467,63 @@ fn render_generated(
             let field_ty = field_types.get(&key).map(|s| s.as_str()).unwrap_or("");
             out.push_str(&format!("        \"{}\" => {{\n", key));
             if field_ty == "String" {
-                    out.push_str("            if let Some(v) = variant_to_string(value) {\n");
-                    out.push_str(&format!("                if let Some(row) = ctx.db().{}().{}().find(&v) {{\n", table, key));
-                    if table == "player_runtime" {
-                        out.push_str("                    let payload = serialize_player_runtime(ctx, &row);\n");
-                        out.push_str("                    out.push(&payload_to_dictionary(&payload));\n");
-                    } else {
-                        out.push_str(&format!("                    out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n", table));
-                    }
-                    out.push_str("                }\n");
-                    out.push_str("            }\n");
-            } else if field_ty == "u64" {
-                    out.push_str("            if let Some(v) = variant_to_u64(value) {\n");
-                    out.push_str(&format!("                if let Some(row) = ctx.db().{}().{}().find(&v) {{\n", table, key));
-                    if table == "player_runtime" {
-                        out.push_str("                    let payload = serialize_player_runtime(ctx, &row);\n");
-                        out.push_str("                    out.push(&payload_to_dictionary(&payload));\n");
-                    } else {
-                        out.push_str(&format!("                    out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n", table));
-                    }
-                    out.push_str("                }\n");
-                    out.push_str("            }\n");
-            } else if field_ty == "u32" {
-                    out.push_str("            if let Some(v) = variant_to_u64(value) {\n");
-                    out.push_str(&format!("                if let Some(row) = ctx.db().{}().{}().find(&(v as u32)) {{\n", table, key));
+                out.push_str("            if let Some(v) = variant_to_string(value) {\n");
+                out.push_str(&format!(
+                    "                if let Some(row) = ctx.db().{}().{}().find(&v) {{\n",
+                    table, key
+                ));
+                if table == "player_presence" {
+                    out.push_str(
+                        "                    let payload = serialize_player_presence(ctx, &row);\n",
+                    );
+                    out.push_str(
+                        "                    out.push(&payload_to_dictionary(&payload));\n",
+                    );
+                } else {
                     out.push_str(&format!("                    out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n", table));
-                    out.push_str("                }\n");
-                    out.push_str("            }\n");
+                }
+                out.push_str("                }\n");
+                out.push_str("            }\n");
+            } else if field_ty == "u64" {
+                out.push_str("            if let Some(v) = variant_to_u64(value) {\n");
+                out.push_str(&format!(
+                    "                if let Some(row) = ctx.db().{}().{}().find(&v) {{\n",
+                    table, key
+                ));
+                if table == "player_presence" {
+                    out.push_str(
+                        "                    let payload = serialize_player_presence(ctx, &row);\n",
+                    );
+                    out.push_str(
+                        "                    out.push(&payload_to_dictionary(&payload));\n",
+                    );
+                } else {
+                    out.push_str(&format!("                    out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n", table));
+                }
+                out.push_str("                }\n");
+                out.push_str("            }\n");
+            } else if field_ty == "u32" {
+                out.push_str("            if let Some(v) = variant_to_u64(value) {\n");
+                out.push_str(&format!(
+                    "                if let Some(row) = ctx.db().{}().{}().find(&(v as u32)) {{\n",
+                    table, key
+                ));
+                out.push_str(&format!("                    out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n", table));
+                out.push_str("                }\n");
+                out.push_str("            }\n");
             } else if field_ty.ends_with("Identity") {
-                    out.push_str("            if let Some(wanted) = variant_to_string(value) {\n");
-                    out.push_str("                let wanted = wanted.to_lowercase();\n");
-                    out.push_str(&format!("                for row in ctx.db().{}().iter() {{\n", table));
-                    out.push_str(&format!("                    if row.{}.to_hex().to_string().to_lowercase() == wanted {{\n", key));
-                    out.push_str(&format!("                        out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n", table));
-                    out.push_str("                        break;\n");
-                    out.push_str("                    }\n");
-                    out.push_str("                }\n");
-                    out.push_str("            }\n");
+                out.push_str("            if let Some(wanted) = variant_to_string(value) {\n");
+                out.push_str("                let wanted = wanted.to_lowercase();\n");
+                out.push_str(&format!(
+                    "                for row in ctx.db().{}().iter() {{\n",
+                    table
+                ));
+                out.push_str(&format!("                    if row.{}.to_hex().to_string().to_lowercase() == wanted {{\n", key));
+                out.push_str(&format!("                        out.push(&payload_to_dictionary(&generated_payload_{}(&row)));\n", table));
+                out.push_str("                        break;\n");
+                out.push_str("                    }\n");
+                out.push_str("                }\n");
+                out.push_str("            }\n");
             } else {
                 out.push_str("            let _ = value;\n");
             }
@@ -494,7 +557,8 @@ fn parse_reducer_spec(module_bindings_dir: &PathBuf, reducer_name: &str) -> Opti
         }
 
         if in_args_struct && trimmed.starts_with("pub ") {
-            let Some((name_part, ty_part)) = trimmed.trim_start_matches("pub ").split_once(':') else {
+            let Some((name_part, ty_part)) = trimmed.trim_start_matches("pub ").split_once(':')
+            else {
                 continue;
             };
             let arg_name = name_part.trim().to_string();
@@ -522,7 +586,8 @@ fn parse_reducer_spec(module_bindings_dir: &PathBuf, reducer_name: &str) -> Opti
 fn map_reducer_arg_kind(rust_ty: &str) -> Option<&'static str> {
     match rust_ty {
         "String" => Some("String"),
-        "Vector2" => Some("Vec2"),
+        "u64" => Some("U64"),
+        "Vector3" => Some("Vec3"),
         "f32" | "f64" => Some("F64"),
         _ => None,
     }
@@ -601,7 +666,9 @@ fn render_domains_gd(
     out.push_str("\tsignal added(row: Dictionary)\n");
     out.push_str("\tsignal updated(old_row: Dictionary, new_row: Dictionary)\n");
     out.push_str("\tsignal removed(row: Dictionary)\n");
-    out.push_str("\tsignal changed(event_name: String, old_row: Dictionary, new_row: Dictionary)\n\n");
+    out.push_str(
+        "\tsignal changed(event_name: String, old_row: Dictionary, new_row: Dictionary)\n\n",
+    );
     out.push_str("\tfunc _init(db, table_name: String, unique_keys: PackedStringArray) -> void:\n");
     out.push_str("\t\t_db = db\n");
     out.push_str("\t\t_table = table_name\n");
@@ -681,7 +748,8 @@ fn render_domains_gd(
             .map(|arg| {
                 let ty = match arg.kind.as_str() {
                     "String" => "String",
-                    "Vec2" => "Vector2",
+                    "U64" => "int",
+                    "Vec3" => "Vector3",
                     "F64" => "float",
                     _ => "Variant",
                 };
@@ -703,7 +771,9 @@ fn render_domains_gd(
         ));
     }
 
-    out.push_str("\tfunc _dispatch_result(reducer_name: String, success: bool, error: String) -> void:\n");
+    out.push_str(
+        "\tfunc _dispatch_result(reducer_name: String, success: bool, error: String) -> void:\n",
+    );
     out.push_str("\t\temit_signal(\"reducer_result\", reducer_name, success, error)\n");
     out.push_str("\t\tmatch reducer_name:\n");
     for reducer in reducer_specs {

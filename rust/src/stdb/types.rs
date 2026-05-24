@@ -7,7 +7,7 @@ pub enum DbValue {
     F64(f64),
     I64(i64),
     Bool(bool),
-    Vec2 { x: f32, y: f32 },
+    Vec3 { x: f32, y: f32, z: f32 },
 }
 
 pub trait ToDbPayload {
@@ -27,6 +27,16 @@ pub enum DbEvent {
     ReducerResult {
         reducer: String,
         success: bool,
+        error: String,
+    },
+    SubscriptionApplied {
+        slot: String,
+    },
+    SubscriptionEnded {
+        slot: String,
+    },
+    SubscriptionError {
+        slot: String,
         error: String,
     },
     TableRow {
@@ -62,6 +72,18 @@ pub fn send_disconnected(tx: &Sender<DbEvent>, reason: String) {
     let _ = tx.send(DbEvent::Disconnected { reason });
 }
 
+pub fn send_subscription_applied(tx: &Sender<DbEvent>, slot: String) {
+    let _ = tx.send(DbEvent::SubscriptionApplied { slot });
+}
+
+pub fn send_subscription_ended(tx: &Sender<DbEvent>, slot: String) {
+    let _ = tx.send(DbEvent::SubscriptionEnded { slot });
+}
+
+pub fn send_subscription_error(tx: &Sender<DbEvent>, slot: String, error: String) {
+    let _ = tx.send(DbEvent::SubscriptionError { slot, error });
+}
+
 pub fn send_table_row(
     tx: &Sender<DbEvent>,
     table: &'static str,
@@ -85,8 +107,11 @@ pub fn payload_to_dictionary(payload: &[(String, DbValue)]) -> Dictionary<Varian
             DbValue::F64(v) => dict.set(key.as_str(), *v),
             DbValue::I64(v) => dict.set(key.as_str(), *v),
             DbValue::Bool(v) => dict.set(key.as_str(), *v),
-            DbValue::Vec2 { x, y } => {
-                dict.set(key.as_str(), Vector2::new(*x as real, *y as real));
+            DbValue::Vec3 { x, y, z } => {
+                dict.set(
+                    key.as_str(),
+                    Vector3::new(*x as real, *y as real, *z as real),
+                );
             }
         }
     }

@@ -1,7 +1,8 @@
-[gd_scene format=3 uid="uid://bacyishyb2dk3"]
+[gd_scene load_steps=6 format=3 uid="uid://bacyishyb2dk3"]
 
 [ext_resource type="Script" uid="uid://ludh7ld632ac" path="res://systems/game_controller.gd" id="1_vq0e2"]
 [ext_resource type="Script" uid="uid://0hd7x8nxusua" path="res://systems/loading_scene.gd" id="2_vc4nx"]
+[ext_resource type="PackedScene" path="res://scenes/admin_panel.tscn" id="3_admin"]
 
 [sub_resource type="Animation" id="Animation_ts4rt"]
 length = 0.001
@@ -66,3 +67,7 @@ color = Color(0, 0, 0, 0)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="UI/LoadingScene" unique_id=1307190583]
 libraries/ = SubResource("AnimationLibrary_h843c")
+
+[node name="AdminPanel" parent="UI" instance=ExtResource("3_admin")]
+unique_name_in_owner = true
+visible = false

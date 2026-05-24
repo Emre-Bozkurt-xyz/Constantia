@@ -1,5 +1,5 @@
-use spacetimedb::Identity;
-use crate::types::{ContextKind, Vector2};
+use crate::types::Vector3;
+use spacetimedb::{ConnectionId, Identity};
 
 #[spacetimedb::table(accessor = player_profile, public)]
 pub struct PlayerProfile {
@@ -12,18 +12,14 @@ pub struct PlayerProfile {
     pub username: String,
 }
 
-#[spacetimedb::table(
-    accessor = player_runtime,
-    public,
-    index(accessor = by_context, btree(columns = [context_kind, context_id]))
-)]
-pub struct PlayerRuntime {
+#[spacetimedb::table(accessor = player_presence, public, index(accessor = by_instance, btree(columns = [instance_id])))]
+pub struct PlayerPresence {
     #[primary_key]
     #[index(direct)]
     pub player_id: u64,
-    pub context_kind: ContextKind,
-    pub context_id: u64,
+    pub instance_id: Option<u64>,
+    pub active_connection_id: Option<ConnectionId>,
     pub online: bool,
-    pub position: Vector2,
-    pub rotation: f32
+    pub position: Vector3,
+    pub rotation: f32,
 }

@@ -14,6 +14,14 @@ func configure(_auth0_domain: String, _auth0_client_id: String, _scopes: PackedS
 func begin_login() -> void:
 	push_error("%s must implement begin_login()." % get_class())
 
+func begin_browser_logout() -> void:
+	pass
+
+func clear_cached_token() -> void:
+	var absolute_path := ProjectSettings.globalize_path(TOKEN_STORAGE_PATH)
+	if FileAccess.file_exists(absolute_path):
+		DirAccess.remove_absolute(absolute_path)
+
 func _load_token() -> Dictionary:
 	if not ResourceLoader.exists(TOKEN_STORAGE_PATH):
 		return {}
@@ -44,7 +52,7 @@ func _save_token(token_data: Dictionary) -> void:
 func auto_login_if_available() -> bool:
 	if DB.has_saved_credentials():
 		return true
-	
+
 	var token := _load_token()
 	if token.is_empty() or token.get("access_token", "").is_empty():
 		return false

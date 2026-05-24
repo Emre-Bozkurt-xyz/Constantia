@@ -2,16 +2,21 @@ use crate::module_bindings::*;
 use crate::stdb::service::{StdbConfig, StdbServiceCore, load_credentials, save_credentials};
 use crate::stdb::types::{
     DbEvent, DbValue, ToDbPayload, payload_to_dictionary, send_connected, send_connection_error,
-    send_disconnected, send_reducer_result, send_table_row,
+    send_disconnected, send_reducer_result, send_subscription_applied, send_subscription_ended,
+    send_subscription_error, send_table_row,
 };
 use crate::stdb_define_reducers;
 use crate::stdb_parse_reducer_arg;
 use crate::stdb_register_table_callbacks;
 use crate::stdb_register_table_callbacks_no_update;
-use godot::builtin::Vector2 as GVector2;
+use godot::builtin::Vector3 as GVector3;
 use godot::classes::{INode, Node};
 use godot::prelude::*;
-use spacetimedb_sdk::{DbContext, Error, Identity, Table, TableWithPrimaryKey};
+use spacetimedb_sdk::{
+    DbContext, Error, Identity, SubscriptionHandle as StdbSubscriptionHandle, Table,
+    TableWithPrimaryKey,
+};
+use std::collections::HashMap;
 use std::fmt::Display;
 use std::sync::mpsc::Sender;
 
@@ -23,16 +28,20 @@ const CONFIG: StdbConfig = StdbConfig {
     creds_store: "server",
 };
 
-type ModuleVector2 = crate::module_bindings::Vector2;
+type ModuleVector3 = crate::module_bindings::Vector3;
 
 macro_rules! convert_reducer_arg {
     ($var:ident, String) => {
         $var
     };
-    ($var:ident, Vec2) => {
-        ModuleVector2 {
+    ($var:ident, U64) => {
+        $var
+    };
+    ($var:ident, Vec3) => {
+        ModuleVector3 {
             x: $var.x as f32,
             y: $var.y as f32,
+            z: $var.z as f32,
         }
     };
     ($var:ident, F64) => {
@@ -56,15 +65,25 @@ fn emit_reducer_result<E: Display>(
     send_reducer_result(tx, reducer_name, success, error);
 }
 
-fn context_kind_to_str(kind: ContextKind) -> &'static str {
-    match kind {
-        ContextKind::World => "world",
-        ContextKind::App => "app",
-    }
-}
-
 fn db_u64(key: &str, value: u64) -> (String, DbValue) {
     (key.to_string(), DbValue::I64(u64_to_i64(value)))
+}
+
+impl ToDbPayload for AdminGrant {
+    fn to_db_payload(&self) -> Vec<(String, DbValue)> {
+        let mut payload = vec![
+            db_u64("player_id", self.player_id),
+            ("role".to_string(), DbValue::Str(format!("{:?}", self.role))),
+            db_u64("created_at_micros", self.created_at_micros),
+            db_u64("updated_at_micros", self.updated_at_micros),
+        ];
+
+        if let Some(granted_by_player_id) = self.granted_by_player_id {
+            payload.push(db_u64("granted_by_player_id", granted_by_player_id));
+        }
+
+        payload
+    }
 }
 
 impl ToDbPayload for PlayerProfile {
@@ -80,25 +99,27 @@ impl ToDbPayload for PlayerProfile {
     }
 }
 
-impl ToDbPayload for PlayerRuntime {
+impl ToDbPayload for PlayerPresence {
     fn to_db_payload(&self) -> Vec<(String, DbValue)> {
-        vec![
+        let mut payload = vec![
             db_u64("player_id", self.player_id),
             ("online".to_string(), DbValue::Bool(self.online)),
             (
                 "position".to_string(),
-                DbValue::Vec2 {
+                DbValue::Vec3 {
                     x: self.position.x,
                     y: self.position.y,
+                    z: self.position.z,
                 },
             ),
             ("rotation".to_string(), DbValue::F64(self.rotation as f64)),
-            (
-                "context_kind".to_string(),
-                DbValue::Str(context_kind_to_str(self.context_kind).to_string()),
-            ),
-            db_u64("context_id", self.context_id),
-        ]
+        ];
+
+        if let Some(instance_id) = self.instance_id {
+            payload.push(db_u64("instance_id", instance_id));
+        }
+
+        payload
     }
 }
 
@@ -131,19 +152,45 @@ impl ToDbPayload for PartyInvitation {
     }
 }
 
-impl ToDbPayload for Context {
+impl ToDbPayload for SpaceDefinition {
+    fn to_db_payload(&self) -> Vec<(String, DbValue)> {
+        vec![
+            db_u64("space_id", self.space_id),
+            ("kind".to_string(), DbValue::Str(format!("{:?}", self.kind))),
+            ("key".to_string(), DbValue::Str(self.key.clone())),
+            (
+                "display_name".to_string(),
+                DbValue::Str(self.display_name.clone()),
+            ),
+            (
+                "scene_path".to_string(),
+                DbValue::Str(self.scene_path.clone()),
+            ),
+        ]
+    }
+}
+
+impl ToDbPayload for WorldInstance {
     fn to_db_payload(&self) -> Vec<(String, DbValue)> {
         let mut payload = vec![
-            db_u64("context_id", self.context_id),
+            db_u64("instance_id", self.instance_id),
+            db_u64("space_id", self.space_id),
             (
-                "kind".to_string(),
-                DbValue::Str(context_kind_to_str(self.kind).to_string()),
+                "lifecycle".to_string(),
+                DbValue::Str(format!("{:?}", self.lifecycle)),
             ),
-            ("name".to_string(), DbValue::Str(self.name.clone())),
+            db_u64("created_at_micros", self.created_at_micros),
+            db_u64("last_active_at_micros", self.last_active_at_micros),
         ];
 
-        if let Some(party_id) = self.party_id {
-            payload.push(db_u64("party_id", party_id));
+        if let Some(parent_instance_id) = self.parent_instance_id {
+            payload.push(db_u64("parent_instance_id", parent_instance_id));
+        }
+        if let Some(owner_party_id) = self.owner_party_id {
+            payload.push(db_u64("owner_party_id", owner_party_id));
+        }
+        if let Some(owner_player_id) = self.owner_player_id {
+            payload.push(db_u64("owner_player_id", owner_player_id));
         }
 
         payload
@@ -159,14 +206,14 @@ fn username_for_player_id(ctx: &impl RemoteDbContext, player_id: u64) -> String 
         .unwrap_or_default()
 }
 
-fn serialize_player_runtime(
+fn serialize_player_presence(
     ctx: &impl RemoteDbContext,
-    runtime: &PlayerRuntime,
+    presence: &PlayerPresence,
 ) -> Vec<(String, DbValue)> {
-    let mut payload = runtime.to_db_payload();
+    let mut payload = presence.to_db_payload();
     payload.push((
         "username".to_string(),
-        DbValue::Str(username_for_player_id(ctx, runtime.player_id)),
+        DbValue::Str(username_for_player_id(ctx, presence.player_id)),
     ));
     payload
 }
@@ -177,6 +224,7 @@ pub struct DatabaseService {
     base: Base<Node>,
     ctx: Option<DbConnection>,
     core: StdbServiceCore,
+    subscriptions: HashMap<String, SubscriptionHandle>,
 }
 
 #[godot_api]
@@ -186,12 +234,15 @@ impl INode for DatabaseService {
             base,
             ctx: None,
             core: StdbServiceCore::new(),
+            subscriptions: HashMap::new(),
         }
     }
 
     fn ready(&mut self) {
         self.base_mut().set_process(true);
-        godot_print!("DatabaseService ready. Call connect_with_token/connect_with_saved_credentials to connect.");
+        godot_print!(
+            "DatabaseService ready. Call connect_with_token/connect_with_saved_credentials to connect."
+        );
     }
 
     fn process(&mut self, _delta: f64) {
@@ -218,10 +269,12 @@ impl DatabaseService {
 
         let mut builder = DbConnection::builder()
             .with_confirmed_reads(false)
-            .on_connect(move |_ctx: &DbConnection, identity: Identity, token: &str| {
-                save_credentials(creds_store, token);
-                send_connected(&connected_tx, identity.to_hex().to_string());
-            })
+            .on_connect(
+                move |_ctx: &DbConnection, identity: Identity, token: &str| {
+                    save_credentials(creds_store, token);
+                    send_connected(&connected_tx, identity.to_hex().to_string());
+                },
+            )
             .on_connect_error(move |_ctx: &ErrorContext, err: Error| {
                 send_connection_error(&error_tx, err.to_string());
             })
@@ -254,19 +307,124 @@ impl DatabaseService {
             }
         };
         generated_register_callbacks(&ctx, self.core.sender());
-        ctx.subscription_builder().subscribe_to_all_tables();
         self.ctx = Some(ctx);
+        self.subscribe_global_slot();
         true
+    }
+
+    pub(crate) fn subscribe_global_slot(&mut self) -> bool {
+        self.subscribe_slot_queries(
+            "global",
+            vec![
+                "SELECT * FROM admin_grant".to_string(),
+                "SELECT * FROM player_profile".to_string(),
+                "SELECT * FROM player_presence".to_string(),
+                "SELECT * FROM party".to_string(),
+                "SELECT * FROM party_member".to_string(),
+                "SELECT * FROM party_invitation".to_string(),
+                "SELECT * FROM space_definition".to_string(),
+                "SELECT * FROM world_instance".to_string(),
+                "SELECT * FROM quest".to_string(),
+                "SELECT * FROM goal".to_string(),
+                "SELECT * FROM goal_instance".to_string(),
+                "SELECT * FROM quest_challenger".to_string(),
+            ],
+        )
+    }
+
+    pub(crate) fn subscribe_instance_slot(&mut self, slot: &str, instance_id: u64) -> bool {
+        self.subscribe_slot_queries(
+            slot,
+            vec![
+                format!("SELECT * FROM player_presence WHERE instance_id = {instance_id}"),
+                format!("SELECT * FROM world_instance WHERE instance_id = {instance_id}"),
+            ],
+        )
+    }
+
+    pub(crate) fn subscribe_slot_queries(&mut self, slot: &str, queries: Vec<String>) -> bool {
+        if queries.is_empty() {
+            send_subscription_error(
+                &self.core.sender(),
+                slot.to_string(),
+                "Subscription has no queries.".to_string(),
+            );
+            return false;
+        }
+
+        let old_handle = self.subscriptions.remove(slot);
+
+        let Some(ctx) = self.ctx.as_ref() else {
+            send_subscription_error(
+                &self.core.sender(),
+                slot.to_string(),
+                "DatabaseService is not connected.".to_string(),
+            );
+            return false;
+        };
+
+        let applied_tx = self.core.sender();
+        let applied_slot = slot.to_string();
+        let error_tx = self.core.sender();
+        let error_slot = slot.to_string();
+        let handle = ctx
+            .subscription_builder()
+            .on_applied(move |_ctx| {
+                send_subscription_applied(&applied_tx, applied_slot);
+            })
+            .on_error(move |_ctx, err| {
+                send_subscription_error(&error_tx, error_slot, err.to_string());
+            })
+            .subscribe(queries);
+
+        self.subscriptions.insert(slot.to_string(), handle);
+        if let Some(old_handle) = old_handle {
+            let _ = self.unsubscribe_handle(slot, old_handle);
+        }
+        true
+    }
+
+    pub(crate) fn unsubscribe_slot_internal(&mut self, slot: &str) -> bool {
+        let Some(handle) = self.subscriptions.remove(slot) else {
+            return true;
+        };
+
+        self.unsubscribe_handle(slot, handle)
+    }
+
+    fn unsubscribe_handle(&self, slot: &str, handle: SubscriptionHandle) -> bool {
+        let ended_tx = self.core.sender();
+        let ended_slot = slot.to_string();
+        match handle.unsubscribe_then(Box::new(move |_ctx| {
+            send_subscription_ended(&ended_tx, ended_slot);
+        })) {
+            Ok(()) => true,
+            Err(err) => {
+                send_subscription_error(&self.core.sender(), slot.to_string(), err.to_string());
+                false
+            }
+        }
+    }
+
+    pub(crate) fn unsubscribe_all_slots(&mut self) -> bool {
+        let slots = self.subscriptions.keys().cloned().collect::<Vec<_>>();
+        let mut ok = true;
+        for slot in slots {
+            ok = self.unsubscribe_slot_internal(slot.as_str()) && ok;
+        }
+        ok
     }
 
     fn require_connection(&self, reducer: &str) -> Option<&DbConnection> {
         let Some(ctx) = &self.ctx else {
-            self.core.emit_error(reducer, "DatabaseService is not ready.".to_string());
+            self.core
+                .emit_error(reducer, "DatabaseService is not ready.".to_string());
             return None;
         };
 
         if ctx.try_identity().is_none() {
-            self.core.emit_error(reducer, "Not connected yet.".to_string());
+            self.core
+                .emit_error(reducer, "Not connected yet.".to_string());
             return None;
         }
 
@@ -294,6 +452,17 @@ impl DatabaseService {
                         .reducer_result()
                         .emit(reducer.as_str(), success, error.as_str());
                 }
+                DbEvent::SubscriptionApplied { slot } => {
+                    self.signals().subscription_applied().emit(slot.as_str());
+                }
+                DbEvent::SubscriptionEnded { slot } => {
+                    self.signals().subscription_ended().emit(slot.as_str());
+                }
+                DbEvent::SubscriptionError { slot, error } => {
+                    self.signals()
+                        .subscription_error()
+                        .emit(slot.as_str(), error.as_str());
+                }
                 DbEvent::TableRow {
                     table,
                     event,
@@ -317,7 +486,9 @@ impl DatabaseService {
 
                     let topic = format!("db.{table}.{event}");
                     self.signals().db_event().emit(topic.as_str(), &payload);
-                    self.signals().table_row_event().emit(table, event, &payload);
+                    self.signals()
+                        .table_row_event()
+                        .emit(table, event, &payload);
                     self.signals().table_row_change().emit(
                         table,
                         event,

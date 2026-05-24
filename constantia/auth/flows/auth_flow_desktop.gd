@@ -77,9 +77,52 @@ const LOOPBACK_RESPONSE_HTML := """
 </body>
 </html>
 """
-
+const LOGOUT_COMPLETE_HTML := """
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Logged Out</title>
+	<style>
+		html, body {
+			height: 100%;
+			margin: 0;
+			font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+			background: #101418;
+			color: #f3f7fb;
+			display: grid;
+			place-items: center;
+		}
+		main {
+			max-width: 520px;
+			padding: 28px;
+			text-align: center;
+		}
+		h1 {
+			margin: 0 0 10px;
+			font-size: 30px;
+		}
+		p {
+			margin: 0;
+			color: #aab7c4;
+			line-height: 1.5;
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Logged out</h1>
+		<p>You can close this tab and return to the game.</p>
+	</main>
+</body>
+</html>
+"""
 @export var default_redirect_host: String = "127.0.0.1"
 @export var default_redirect_port: int = 8765
+@export var logout_redirect_uri: String = "http://127.0.0.1:8787/logout"
+@export var force_account_picker: bool = true
+@export var federated_logout: bool = false
 
 var _auth0_domain: String = ""
 var _auth0_client_id: String = ""
@@ -87,6 +130,8 @@ var _scopes: PackedStringArray = []
 var _redirect_uri: String = ""
 var _redirect_host: String = "127.0.0.1"
 var _redirect_port: int = 8765
+var _logout_host: String = "127.0.0.1"
+var _logout_port: int = 8787
 
 var _state: String = ""
 var _code_verifier: String = ""
@@ -95,6 +140,7 @@ var _peer: StreamPeerTCP
 var _request_buffer: String = ""
 var _http_request: HTTPRequest
 var _awaiting_token_exchange: bool = false
+var _listener_mode: StringName = &"none"
 
 func _ready() -> void:
 	_redirect_host = default_redirect_host
@@ -114,6 +160,7 @@ func configure(auth0_domain: String, auth0_client_id: String, scopes: PackedStri
 		_redirect_host = parsed.host
 	if parsed.port > 0:
 		_redirect_port = parsed.port
+	_configure_logout_redirect()
 
 func begin_login() -> void:
 	if _auth0_domain.is_empty() or _auth0_client_id.is_empty():
@@ -124,7 +171,7 @@ func begin_login() -> void:
 		auth_error.emit("Missing desktop redirect uri.")
 		return
 
-	if not _start_listener():
+	if not _start_listener(_redirect_host, _redirect_port, &"login"):
 		return
 
 	_state = OAuth2PKCE.generate_verifier().left(32)
@@ -139,10 +186,31 @@ func begin_login() -> void:
 		"code_challenge": OAuth2PKCE.generate_challenge(_code_verifier),
 		"code_challenge_method": "S256",
 	}
+	if force_account_picker:
+		params["prompt"] = "login select_account"
 
 	auth_started.emit()
 	OS.shell_open(_build_authorize_url(params))
 	set_process(true)
+
+func begin_browser_logout() -> void:
+	if _auth0_domain.is_empty():
+		return
+
+	var params := {}
+	if not _auth0_client_id.is_empty():
+		params["client_id"] = _auth0_client_id
+	var listening_for_logout := _start_listener(_logout_host, _logout_port, &"logout")
+	if listening_for_logout:
+		params["returnTo"] = logout_redirect_uri
+	else:
+		push_warning("Could not listen for Auth0 logout redirect at %s." % logout_redirect_uri)
+	if federated_logout:
+		params["federated"] = ""
+
+	OS.shell_open(_build_auth0_url("v2/logout", params))
+	if listening_for_logout:
+		set_process(true)
 
 func _process(_delta: float) -> void:
 	if _server == null:
@@ -163,7 +231,13 @@ func _process(_delta: float) -> void:
 	if _request_buffer.find("\r\n\r\n") == -1:
 		return
 
-	_handle_callback_request(_request_buffer)
+	match _listener_mode:
+		&"login":
+			_handle_callback_request(_request_buffer)
+		&"logout":
+			_handle_logout_request()
+		_:
+			_shutdown_listener()
 
 func _handle_callback_request(request_text: String) -> void:
 	var request_line := request_text.split("\r\n", false)[0]
@@ -222,6 +296,10 @@ func _exchange_code(code: String) -> void:
 
 	_http_request.request("https://%s/oauth/token" % _auth0_domain, headers, HTTPClient.METHOD_POST, query_string)
 
+func _handle_logout_request() -> void:
+	_respond_html(LOGOUT_COMPLETE_HTML)
+	_shutdown_listener()
+
 func _on_token_request_completed(result, response_code, _headers, body) -> void:
 	_awaiting_token_exchange = false
 	if result != HTTPRequest.RESULT_SUCCESS or response_code >= 400:
@@ -242,15 +320,17 @@ func _on_token_request_completed(result, response_code, _headers, body) -> void:
 	_save_token(data)
 	auth_success.emit(data)
 
-func _start_listener() -> bool:
+func _start_listener(host: String, port: int, mode: StringName) -> bool:
 	_shutdown_listener()
 	_server = TCPServer.new()
-	var err := _server.listen(_redirect_port, _redirect_host)
+	var err := _server.listen(port, host)
 	if err != OK:
 		_server = null
-		auth_error.emit("Failed to bind localhost callback port %d." % _redirect_port)
+		if mode == &"login":
+			auth_error.emit("Failed to bind localhost callback port %d." % port)
 		return false
 
+	_listener_mode = mode
 	return true
 
 func _shutdown_listener() -> void:
@@ -258,13 +338,16 @@ func _shutdown_listener() -> void:
 		_peer.disconnect_from_host()
 		_peer = null
 	_server = null
+	_listener_mode = &"none"
 	set_process(false)
 
 func _respond_ok() -> void:
+	_respond_html(LOOPBACK_RESPONSE_HTML)
+
+func _respond_html(body: String) -> void:
 	if _peer == null:
 		return
 
-	var body := LOOPBACK_RESPONSE_HTML
 	var response := "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % [body.to_utf8_buffer().size(), body]
 	_peer.put_data(response.to_utf8_buffer())
 
@@ -273,10 +356,22 @@ func _auth_error_and_shutdown(message: String) -> void:
 	auth_error.emit(message)
 
 func _build_authorize_url(params: Dictionary) -> String:
+	return _build_auth0_url("authorize", params)
+
+func _build_auth0_url(path: String, params: Dictionary) -> String:
 	var query_parts: Array[String] = []
 	for key in params:
 		query_parts.append("%s=%s" % [String(key).uri_encode(), String(params[key]).uri_encode()])
-	return "https://%s/authorize?%s" % [_auth0_domain, "&".join(query_parts)]
+
+	var normalized_path := path
+	if normalized_path.begins_with("/"):
+		normalized_path = normalized_path.substr(1)
+
+	var base_url := "https://%s/%s" % [_auth0_domain, normalized_path]
+	if query_parts.is_empty():
+		return base_url
+
+	return "%s?%s" % [base_url, "&".join(query_parts)]
 
 func _parse_query_string(query: String) -> Dictionary:
 	var result: Dictionary = {}
@@ -310,3 +405,10 @@ func _parse_redirect_uri(uri: String) -> Dictionary:
 		result.host = host_part
 
 	return result
+
+func _configure_logout_redirect() -> void:
+	var parsed := _parse_redirect_uri(logout_redirect_uri)
+	if parsed.host != "":
+		_logout_host = parsed.host
+	if parsed.port > 0:
+		_logout_port = parsed.port

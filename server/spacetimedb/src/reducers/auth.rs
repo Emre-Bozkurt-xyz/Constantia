@@ -1,11 +1,15 @@
 use spacetimedb::{ReducerContext, Table};
 
-use crate::reducers::lifecycle::get_or_create_app_lobby_context_id;
+use crate::reducers::admin::maybe_bootstrap_admin;
 use crate::tables::*;
 use crate::types::*;
 
 #[spacetimedb::reducer]
 pub fn register_or_login(ctx: &ReducerContext, username: String) -> Result<(), String> {
+    let connection_id = ctx
+        .connection_id()
+        .ok_or_else(|| "Login must be called from a client connection.".to_string())?;
+
     let username = username.trim().to_string();
     if username.is_empty() {
         return Err("Username cannot be empty.".to_string());
@@ -30,27 +34,31 @@ pub fn register_or_login(ctx: &ReducerContext, username: String) -> Result<(), S
         let inserted = ctx.db.player_profile().insert(PlayerProfile {
             identity: ctx.sender(),
             player_id: 0,
-            username,
+            username: username.clone(),
         });
         inserted.player_id
     };
 
-    let app_lobby_context_id = get_or_create_app_lobby_context_id(ctx);
+    maybe_bootstrap_admin(ctx, player_id, &username);
 
-    if let Some(runtime) = ctx.db.player_runtime().player_id().find(&player_id) {
-        ctx.db.player_runtime().player_id().update(PlayerRuntime {
+    if let Some(presence) = ctx.db.player_presence().player_id().find(&player_id) {
+        if presence.online && presence.active_connection_id != Some(connection_id) {
+            return Err("This account is already online in another client.".to_string());
+        }
+
+        ctx.db.player_presence().player_id().update(PlayerPresence {
             online: true,
-            context_kind: ContextKind::App,
-            context_id: app_lobby_context_id,
-            ..runtime
+            instance_id: None,
+            active_connection_id: Some(connection_id),
+            ..presence
         });
     } else {
-        ctx.db.player_runtime().insert(PlayerRuntime {
+        ctx.db.player_presence().insert(PlayerPresence {
             player_id,
-            context_kind: ContextKind::App,
-            context_id: app_lobby_context_id,
+            instance_id: None,
+            active_connection_id: Some(connection_id),
             online: true,
-            position: Vector2::zero(),
+            position: Vector3::zero(),
             rotation: 0.0,
         });
     }
@@ -67,16 +75,22 @@ pub fn logout(ctx: &ReducerContext) -> Result<(), String> {
         .find(&ctx.sender())
         .ok_or_else(|| "Profile not found for identity.".to_string())?;
 
-    let runtime = ctx
+    let presence = ctx
         .db
-        .player_runtime()
+        .player_presence()
         .player_id()
         .find(&profile.player_id)
-        .ok_or_else(|| "Runtime row not found for player.".to_string())?;
+        .ok_or_else(|| "Presence row not found for player.".to_string())?;
 
-    ctx.db.player_runtime().player_id().update(PlayerRuntime {
+    if presence.active_connection_id != ctx.connection_id() {
+        return Ok(());
+    }
+
+    ctx.db.player_presence().player_id().update(PlayerPresence {
         online: false,
-        ..runtime
+        instance_id: None,
+        active_connection_id: None,
+        ..presence
     });
 
     Ok(())
@@ -91,7 +105,10 @@ pub fn remove_account(ctx: &ReducerContext) -> Result<(), String> {
         .find(&ctx.sender())
         .ok_or_else(|| "Profile not found for identity.".to_string())?;
 
-    ctx.db.player_runtime().player_id().delete(&profile.player_id);
+    ctx.db
+        .player_presence()
+        .player_id()
+        .delete(&profile.player_id);
     ctx.db.player_profile().identity().delete(&ctx.sender());
 
     Ok(())

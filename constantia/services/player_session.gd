@@ -17,7 +17,10 @@ var profile_ready: bool = false
 var identity_hex: String = ""
 var player_id: int = -1
 var username: String = ""
+var is_admin: bool = false
+var admin_role: String = ""
 var runtime: Dictionary = {}
+var presence: Dictionary = {}
 var token_data: Dictionary = {}
 var login_source: String = "none" # "oauth" | "resume" | "none"
 
@@ -49,13 +52,18 @@ func refresh_from_db() -> void:
 	if profile_ready:
 		player_id = int(profile.get("player_id", -1))
 		username = String(profile.get("username", ""))
-		runtime = DB.tables.player_runtime.find("player_id", player_id)
+		presence = DB.tables.player_presence.find("player_id", player_id)
+		_refresh_admin_grant()
+		runtime = presence
 		session_updated.emit()
 		session_ready.emit()
 	else:
 		player_id = -1
 		username = ""
+		is_admin = false
+		admin_role = ""
 		runtime = {}
+		presence = {}
 		session_updated.emit()
 
 func get_query_baseline() -> Dictionary:
@@ -65,6 +73,8 @@ func get_query_baseline() -> Dictionary:
 		"identity_hex": identity_hex,
 		"player_id": player_id,
 		"username": username,
+		"is_admin": is_admin,
+		"admin_role": admin_role,
 		"login_source": login_source,
 	}
 
@@ -88,7 +98,10 @@ func _on_db_disconnected(_reason: String) -> void:
 	identity_hex = ""
 	player_id = -1
 	username = ""
+	is_admin = false
+	admin_role = ""
 	runtime = {}
+	presence = {}
 	token_data = {}
 	login_source = "none"
 	session_cleared.emit()
@@ -107,8 +120,31 @@ func _on_table_row_event(table: String, _event_name: String, payload: Dictionary
 			session_ready.emit()
 			return
 
-	if table == "player_runtime":
+	if table == "player_presence":
 		var payload_player_id := int(payload.get("player_id", -1))
 		if payload_player_id == player_id and player_id >= 0:
-			runtime = payload.duplicate(true)
+			presence = payload.duplicate(true)
+			runtime = presence
 			session_updated.emit()
+
+	if table == "admin_grant":
+		var payload_player_id := int(payload.get("player_id", -1))
+		if payload_player_id == player_id and player_id >= 0:
+			if _event_name == "delete":
+				is_admin = false
+				admin_role = ""
+			else:
+				_apply_admin_grant(payload)
+			session_updated.emit()
+
+func _refresh_admin_grant() -> void:
+	var grant := DB.tables.admin_grant.find("player_id", player_id)
+	if grant.is_empty():
+		is_admin = false
+		admin_role = ""
+	else:
+		_apply_admin_grant(grant)
+
+func _apply_admin_grant(grant: Dictionary) -> void:
+	is_admin = true
+	admin_role = String(grant.get("role", ""))

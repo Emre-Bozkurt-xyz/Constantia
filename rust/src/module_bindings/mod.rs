@@ -6,14 +6,23 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
-pub mod context_kind_type;
-pub mod context_table;
-pub mod context_type;
+pub mod admin_grant_table;
+pub mod admin_grant_type;
+pub mod admin_role_type;
+pub mod create_instance_reducer;
+pub mod delete_space_definition_reducer;
+pub mod enter_app_lobby_at_reducer;
+pub mod enter_app_lobby_reducer;
+pub mod enter_instance_at_reducer;
+pub mod enter_instance_reducer;
 pub mod frequency_type;
 pub mod goal_instance_table;
 pub mod goal_instance_type;
 pub mod goal_table;
 pub mod goal_type;
+pub mod grant_admin_reducer;
+pub mod instance_lifecycle_type;
+pub mod leave_instance_reducer;
 pub mod logout_reducer;
 pub mod party_invitation_table;
 pub mod party_invitation_type;
@@ -21,27 +30,43 @@ pub mod party_member_table;
 pub mod party_member_type;
 pub mod party_table;
 pub mod party_type;
+pub mod player_presence_table;
+pub mod player_presence_type;
 pub mod player_profile_table;
 pub mod player_profile_type;
-pub mod player_runtime_table;
-pub mod player_runtime_type;
 pub mod quest_challenger_table;
 pub mod quest_challenger_type;
 pub mod quest_table;
 pub mod quest_type;
 pub mod register_or_login_reducer;
 pub mod remove_account_reducer;
+pub mod revoke_admin_reducer;
+pub mod space_definition_table;
+pub mod space_definition_type;
+pub mod space_kind_type;
 pub mod update_transform_reducer;
-pub mod vector_2_type;
+pub mod upsert_space_definition_reducer;
+pub mod vector_3_type;
+pub mod world_instance_table;
+pub mod world_instance_type;
 
-pub use context_kind_type::ContextKind;
-pub use context_table::*;
-pub use context_type::Context;
+pub use admin_grant_table::*;
+pub use admin_grant_type::AdminGrant;
+pub use admin_role_type::AdminRole;
+pub use create_instance_reducer::create_instance;
+pub use delete_space_definition_reducer::delete_space_definition;
+pub use enter_app_lobby_at_reducer::enter_app_lobby_at;
+pub use enter_app_lobby_reducer::enter_app_lobby;
+pub use enter_instance_at_reducer::enter_instance_at;
+pub use enter_instance_reducer::enter_instance;
 pub use frequency_type::Frequency;
 pub use goal_instance_table::*;
 pub use goal_instance_type::GoalInstance;
 pub use goal_table::*;
 pub use goal_type::Goal;
+pub use grant_admin_reducer::grant_admin;
+pub use instance_lifecycle_type::InstanceLifecycle;
+pub use leave_instance_reducer::leave_instance;
 pub use logout_reducer::logout;
 pub use party_invitation_table::*;
 pub use party_invitation_type::PartyInvitation;
@@ -49,18 +74,25 @@ pub use party_member_table::*;
 pub use party_member_type::PartyMember;
 pub use party_table::*;
 pub use party_type::Party;
+pub use player_presence_table::*;
+pub use player_presence_type::PlayerPresence;
 pub use player_profile_table::*;
 pub use player_profile_type::PlayerProfile;
-pub use player_runtime_table::*;
-pub use player_runtime_type::PlayerRuntime;
 pub use quest_challenger_table::*;
 pub use quest_challenger_type::QuestChallenger;
 pub use quest_table::*;
 pub use quest_type::Quest;
 pub use register_or_login_reducer::register_or_login;
 pub use remove_account_reducer::remove_account;
+pub use revoke_admin_reducer::revoke_admin;
+pub use space_definition_table::*;
+pub use space_definition_type::SpaceDefinition;
+pub use space_kind_type::SpaceKind;
 pub use update_transform_reducer::update_transform;
-pub use vector_2_type::Vector2;
+pub use upsert_space_definition_reducer::upsert_space_definition;
+pub use vector_3_type::Vector3;
+pub use world_instance_table::*;
+pub use world_instance_type::WorldInstance;
 
 #[derive(Clone, PartialEq, Debug)]
 
@@ -70,10 +102,49 @@ pub use vector_2_type::Vector2;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
+    CreateInstance {
+        space_key: String,
+        parent_instance_id: u64,
+    },
+    DeleteSpaceDefinition {
+        key: String,
+    },
+    EnterAppLobby,
+    EnterAppLobbyAt {
+        position: Vector3,
+        rotation: f32,
+    },
+    EnterInstance {
+        instance_id: u64,
+    },
+    EnterInstanceAt {
+        instance_id: u64,
+        position: Vector3,
+        rotation: f32,
+    },
+    GrantAdmin {
+        username: String,
+        role: String,
+    },
+    LeaveInstance,
     Logout,
-    RegisterOrLogin { username: String },
+    RegisterOrLogin {
+        username: String,
+    },
     RemoveAccount,
-    UpdateTransform { position: Vector2, rotation: f32 },
+    RevokeAdmin {
+        username: String,
+    },
+    UpdateTransform {
+        position: Vector3,
+        rotation: f32,
+    },
+    UpsertSpaceDefinition {
+        key: String,
+        kind: String,
+        display_name: String,
+        scene_path: String,
+    },
 }
 
 impl __sdk::InModule for Reducer {
@@ -83,16 +154,68 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
+            Reducer::CreateInstance { .. } => "create_instance",
+            Reducer::DeleteSpaceDefinition { .. } => "delete_space_definition",
+            Reducer::EnterAppLobby => "enter_app_lobby",
+            Reducer::EnterAppLobbyAt { .. } => "enter_app_lobby_at",
+            Reducer::EnterInstance { .. } => "enter_instance",
+            Reducer::EnterInstanceAt { .. } => "enter_instance_at",
+            Reducer::GrantAdmin { .. } => "grant_admin",
+            Reducer::LeaveInstance => "leave_instance",
             Reducer::Logout => "logout",
             Reducer::RegisterOrLogin { .. } => "register_or_login",
             Reducer::RemoveAccount => "remove_account",
+            Reducer::RevokeAdmin { .. } => "revoke_admin",
             Reducer::UpdateTransform { .. } => "update_transform",
+            Reducer::UpsertSpaceDefinition { .. } => "upsert_space_definition",
             _ => unreachable!(),
         }
     }
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
+            Reducer::CreateInstance {
+                space_key,
+                parent_instance_id,
+            } => __sats::bsatn::to_vec(&create_instance_reducer::CreateInstanceArgs {
+                space_key: space_key.clone(),
+                parent_instance_id: parent_instance_id.clone(),
+            }),
+            Reducer::DeleteSpaceDefinition { key } => __sats::bsatn::to_vec(
+                &delete_space_definition_reducer::DeleteSpaceDefinitionArgs { key: key.clone() },
+            ),
+            Reducer::EnterAppLobby => {
+                __sats::bsatn::to_vec(&enter_app_lobby_reducer::EnterAppLobbyArgs {})
+            }
+            Reducer::EnterAppLobbyAt { position, rotation } => {
+                __sats::bsatn::to_vec(&enter_app_lobby_at_reducer::EnterAppLobbyAtArgs {
+                    position: position.clone(),
+                    rotation: rotation.clone(),
+                })
+            }
+            Reducer::EnterInstance { instance_id } => {
+                __sats::bsatn::to_vec(&enter_instance_reducer::EnterInstanceArgs {
+                    instance_id: instance_id.clone(),
+                })
+            }
+            Reducer::EnterInstanceAt {
+                instance_id,
+                position,
+                rotation,
+            } => __sats::bsatn::to_vec(&enter_instance_at_reducer::EnterInstanceAtArgs {
+                instance_id: instance_id.clone(),
+                position: position.clone(),
+                rotation: rotation.clone(),
+            }),
+            Reducer::GrantAdmin { username, role } => {
+                __sats::bsatn::to_vec(&grant_admin_reducer::GrantAdminArgs {
+                    username: username.clone(),
+                    role: role.clone(),
+                })
+            }
+            Reducer::LeaveInstance => {
+                __sats::bsatn::to_vec(&leave_instance_reducer::LeaveInstanceArgs {})
+            }
             Reducer::Logout => __sats::bsatn::to_vec(&logout_reducer::LogoutArgs {}),
             Reducer::RegisterOrLogin { username } => {
                 __sats::bsatn::to_vec(&register_or_login_reducer::RegisterOrLoginArgs {
@@ -102,12 +225,30 @@ impl __sdk::Reducer for Reducer {
             Reducer::RemoveAccount => {
                 __sats::bsatn::to_vec(&remove_account_reducer::RemoveAccountArgs {})
             }
+            Reducer::RevokeAdmin { username } => {
+                __sats::bsatn::to_vec(&revoke_admin_reducer::RevokeAdminArgs {
+                    username: username.clone(),
+                })
+            }
             Reducer::UpdateTransform { position, rotation } => {
                 __sats::bsatn::to_vec(&update_transform_reducer::UpdateTransformArgs {
                     position: position.clone(),
                     rotation: rotation.clone(),
                 })
             }
+            Reducer::UpsertSpaceDefinition {
+                key,
+                kind,
+                display_name,
+                scene_path,
+            } => __sats::bsatn::to_vec(
+                &upsert_space_definition_reducer::UpsertSpaceDefinitionArgs {
+                    key: key.clone(),
+                    kind: kind.clone(),
+                    display_name: display_name.clone(),
+                    scene_path: scene_path.clone(),
+                },
+            ),
             _ => unreachable!(),
         }
     }
@@ -117,16 +258,18 @@ impl __sdk::Reducer for Reducer {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct DbUpdate {
-    context: __sdk::TableUpdate<Context>,
+    admin_grant: __sdk::TableUpdate<AdminGrant>,
     goal: __sdk::TableUpdate<Goal>,
     goal_instance: __sdk::TableUpdate<GoalInstance>,
     party: __sdk::TableUpdate<Party>,
     party_invitation: __sdk::TableUpdate<PartyInvitation>,
     party_member: __sdk::TableUpdate<PartyMember>,
+    player_presence: __sdk::TableUpdate<PlayerPresence>,
     player_profile: __sdk::TableUpdate<PlayerProfile>,
-    player_runtime: __sdk::TableUpdate<PlayerRuntime>,
     quest: __sdk::TableUpdate<Quest>,
     quest_challenger: __sdk::TableUpdate<QuestChallenger>,
+    space_definition: __sdk::TableUpdate<SpaceDefinition>,
+    world_instance: __sdk::TableUpdate<WorldInstance>,
 }
 
 impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
@@ -135,9 +278,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_update in __sdk::transaction_update_iter_table_updates(raw) {
             match &table_update.table_name[..] {
-                "context" => db_update
-                    .context
-                    .append(context_table::parse_table_update(table_update)?),
+                "admin_grant" => db_update
+                    .admin_grant
+                    .append(admin_grant_table::parse_table_update(table_update)?),
                 "goal" => db_update
                     .goal
                     .append(goal_table::parse_table_update(table_update)?),
@@ -153,18 +296,24 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "party_member" => db_update
                     .party_member
                     .append(party_member_table::parse_table_update(table_update)?),
+                "player_presence" => db_update
+                    .player_presence
+                    .append(player_presence_table::parse_table_update(table_update)?),
                 "player_profile" => db_update
                     .player_profile
                     .append(player_profile_table::parse_table_update(table_update)?),
-                "player_runtime" => db_update
-                    .player_runtime
-                    .append(player_runtime_table::parse_table_update(table_update)?),
                 "quest" => db_update
                     .quest
                     .append(quest_table::parse_table_update(table_update)?),
                 "quest_challenger" => db_update
                     .quest_challenger
                     .append(quest_challenger_table::parse_table_update(table_update)?),
+                "space_definition" => db_update
+                    .space_definition
+                    .append(space_definition_table::parse_table_update(table_update)?),
+                "world_instance" => db_update
+                    .world_instance
+                    .append(world_instance_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -191,9 +340,9 @@ impl __sdk::DbUpdate for DbUpdate {
     ) -> AppliedDiff<'_> {
         let mut diff = AppliedDiff::default();
 
-        diff.context = cache
-            .apply_diff_to_table::<Context>("context", &self.context)
-            .with_updates_by_pk(|row| &row.context_id);
+        diff.admin_grant = cache
+            .apply_diff_to_table::<AdminGrant>("admin_grant", &self.admin_grant)
+            .with_updates_by_pk(|row| &row.player_id);
         diff.goal = cache
             .apply_diff_to_table::<Goal>("goal", &self.goal)
             .with_updates_by_pk(|row| &row.goal_id);
@@ -207,17 +356,23 @@ impl __sdk::DbUpdate for DbUpdate {
             .with_updates_by_pk(|row| &row.invitation_id);
         diff.party_member =
             cache.apply_diff_to_table::<PartyMember>("party_member", &self.party_member);
+        diff.player_presence = cache
+            .apply_diff_to_table::<PlayerPresence>("player_presence", &self.player_presence)
+            .with_updates_by_pk(|row| &row.player_id);
         diff.player_profile = cache
             .apply_diff_to_table::<PlayerProfile>("player_profile", &self.player_profile)
             .with_updates_by_pk(|row| &row.identity);
-        diff.player_runtime = cache
-            .apply_diff_to_table::<PlayerRuntime>("player_runtime", &self.player_runtime)
-            .with_updates_by_pk(|row| &row.player_id);
         diff.quest = cache
             .apply_diff_to_table::<Quest>("quest", &self.quest)
             .with_updates_by_pk(|row| &row.quest_id);
         diff.quest_challenger = cache
             .apply_diff_to_table::<QuestChallenger>("quest_challenger", &self.quest_challenger);
+        diff.space_definition = cache
+            .apply_diff_to_table::<SpaceDefinition>("space_definition", &self.space_definition)
+            .with_updates_by_pk(|row| &row.space_id);
+        diff.world_instance = cache
+            .apply_diff_to_table::<WorldInstance>("world_instance", &self.world_instance)
+            .with_updates_by_pk(|row| &row.instance_id);
 
         diff
     }
@@ -225,8 +380,8 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
-                "context" => db_update
-                    .context
+                "admin_grant" => db_update
+                    .admin_grant
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "goal" => db_update
                     .goal
@@ -243,17 +398,23 @@ impl __sdk::DbUpdate for DbUpdate {
                 "party_member" => db_update
                     .party_member
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "player_presence" => db_update
+                    .player_presence
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "player_profile" => db_update
                     .player_profile
-                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
-                "player_runtime" => db_update
-                    .player_runtime
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "quest" => db_update
                     .quest
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "quest_challenger" => db_update
                     .quest_challenger
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "space_definition" => db_update
+                    .space_definition
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "world_instance" => db_update
+                    .world_instance
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -268,8 +429,8 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
-                "context" => db_update
-                    .context
+                "admin_grant" => db_update
+                    .admin_grant
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "goal" => db_update
                     .goal
@@ -286,17 +447,23 @@ impl __sdk::DbUpdate for DbUpdate {
                 "party_member" => db_update
                     .party_member
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "player_presence" => db_update
+                    .player_presence
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "player_profile" => db_update
                     .player_profile
-                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
-                "player_runtime" => db_update
-                    .player_runtime
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "quest" => db_update
                     .quest
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "quest_challenger" => db_update
                     .quest_challenger
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "space_definition" => db_update
+                    .space_definition
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "world_instance" => db_update
+                    .world_instance
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -313,16 +480,18 @@ impl __sdk::DbUpdate for DbUpdate {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct AppliedDiff<'r> {
-    context: __sdk::TableAppliedDiff<'r, Context>,
+    admin_grant: __sdk::TableAppliedDiff<'r, AdminGrant>,
     goal: __sdk::TableAppliedDiff<'r, Goal>,
     goal_instance: __sdk::TableAppliedDiff<'r, GoalInstance>,
     party: __sdk::TableAppliedDiff<'r, Party>,
     party_invitation: __sdk::TableAppliedDiff<'r, PartyInvitation>,
     party_member: __sdk::TableAppliedDiff<'r, PartyMember>,
+    player_presence: __sdk::TableAppliedDiff<'r, PlayerPresence>,
     player_profile: __sdk::TableAppliedDiff<'r, PlayerProfile>,
-    player_runtime: __sdk::TableAppliedDiff<'r, PlayerRuntime>,
     quest: __sdk::TableAppliedDiff<'r, Quest>,
     quest_challenger: __sdk::TableAppliedDiff<'r, QuestChallenger>,
+    space_definition: __sdk::TableAppliedDiff<'r, SpaceDefinition>,
+    world_instance: __sdk::TableAppliedDiff<'r, WorldInstance>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
 
@@ -336,7 +505,7 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         event: &EventContext,
         callbacks: &mut __sdk::DbCallbacks<RemoteModule>,
     ) {
-        callbacks.invoke_table_row_callbacks::<Context>("context", &self.context, event);
+        callbacks.invoke_table_row_callbacks::<AdminGrant>("admin_grant", &self.admin_grant, event);
         callbacks.invoke_table_row_callbacks::<Goal>("goal", &self.goal, event);
         callbacks.invoke_table_row_callbacks::<GoalInstance>(
             "goal_instance",
@@ -354,20 +523,30 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
             &self.party_member,
             event,
         );
+        callbacks.invoke_table_row_callbacks::<PlayerPresence>(
+            "player_presence",
+            &self.player_presence,
+            event,
+        );
         callbacks.invoke_table_row_callbacks::<PlayerProfile>(
             "player_profile",
             &self.player_profile,
-            event,
-        );
-        callbacks.invoke_table_row_callbacks::<PlayerRuntime>(
-            "player_runtime",
-            &self.player_runtime,
             event,
         );
         callbacks.invoke_table_row_callbacks::<Quest>("quest", &self.quest, event);
         callbacks.invoke_table_row_callbacks::<QuestChallenger>(
             "quest_challenger",
             &self.quest_challenger,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<SpaceDefinition>(
+            "space_definition",
+            &self.space_definition,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<WorldInstance>(
+            "world_instance",
+            &self.world_instance,
             event,
         );
     }
@@ -609,19 +788,19 @@ impl __sdk::SubscriptionHandle for SubscriptionHandle {
 /// either a [`DbConnection`] or an [`EventContext`] and operate on either.
 pub trait RemoteDbContext:
     __sdk::DbContext<
-    DbView = RemoteTables,
-    Reducers = RemoteReducers,
-    SubscriptionBuilder = __sdk::SubscriptionBuilder<RemoteModule>,
->
+        DbView = RemoteTables,
+        Reducers = RemoteReducers,
+        SubscriptionBuilder = __sdk::SubscriptionBuilder<RemoteModule>,
+    >
 {
 }
 impl<
-        Ctx: __sdk::DbContext<
+    Ctx: __sdk::DbContext<
             DbView = RemoteTables,
             Reducers = RemoteReducers,
             SubscriptionBuilder = __sdk::SubscriptionBuilder<RemoteModule>,
         >,
-    > RemoteDbContext for Ctx
+> RemoteDbContext for Ctx
 {
 }
 
@@ -1014,27 +1193,31 @@ impl __sdk::SpacetimeModule for RemoteModule {
     type QueryBuilder = __sdk::QueryBuilder;
 
     fn register_tables(client_cache: &mut __sdk::ClientCache<Self>) {
-        context_table::register_table(client_cache);
+        admin_grant_table::register_table(client_cache);
         goal_table::register_table(client_cache);
         goal_instance_table::register_table(client_cache);
         party_table::register_table(client_cache);
         party_invitation_table::register_table(client_cache);
         party_member_table::register_table(client_cache);
+        player_presence_table::register_table(client_cache);
         player_profile_table::register_table(client_cache);
-        player_runtime_table::register_table(client_cache);
         quest_table::register_table(client_cache);
         quest_challenger_table::register_table(client_cache);
+        space_definition_table::register_table(client_cache);
+        world_instance_table::register_table(client_cache);
     }
     const ALL_TABLE_NAMES: &'static [&'static str] = &[
-        "context",
+        "admin_grant",
         "goal",
         "goal_instance",
         "party",
         "party_invitation",
         "party_member",
+        "player_presence",
         "player_profile",
-        "player_runtime",
         "quest",
         "quest_challenger",
+        "space_definition",
+        "world_instance",
     ];
 }

@@ -1,0 +1,201 @@
+[gd_scene format=3 uid="uid://kk5t0ayl26ex"]
+
+[ext_resource type="Script" uid="uid://dcbmaurawyjdw" path="res://systems/admin/admin_panel.gd" id="1_panel"]
+[ext_resource type="Script" uid="uid://la2d86a3snul" path="res://systems/admin/admin_spaces_module.gd" id="2_spaces"]
+[ext_resource type="Script" uid="uid://nise1yrdpkip" path="res://systems/admin/admin_users_module.gd" id="3_users"]
+
+[node name="AdminPanel" type="Control" unique_id=1746298416]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_panel")
+
+[node name="Panel" type="PanelContainer" parent="." unique_id=1010847488]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Root" type="VBoxContainer" parent="Panel" unique_id=1765323162]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Panel/Root" unique_id=1585189062]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Panel/Root/Header" unique_id=2053692426]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Admin Tools"
+
+[node name="BackBtn" type="Button" parent="Panel/Root/Header" unique_id=369637958]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "x"
+
+[node name="StatusLabel" type="Label" parent="Panel/Root" unique_id=584862899]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Tabs" type="TabContainer" parent="Panel/Root" unique_id=821865847]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+current_tab = 0
+
+[node name="Spaces" type="VBoxContainer" parent="Panel/Root/Tabs" unique_id=658559773]
+layout_mode = 2
+theme_override_constants/separation = 10
+script = ExtResource("2_spaces")
+metadata/_tab_index = 0
+
+[node name="SpacesIntro" type="Label" parent="Panel/Root/Tabs/Spaces" unique_id=1649882302]
+layout_mode = 2
+text = "Define and edit space definitions used by instances and scene routing."
+
+[node name="SpacesSplit" type="HSplitContainer" parent="Panel/Root/Tabs/Spaces" unique_id=170299541]
+layout_mode = 2
+size_flags_vertical = 3
+split_offsets = PackedInt32Array(260)
+split_offset = 260
+
+[node name="SpacesList" type="ItemList" parent="Panel/Root/Tabs/Spaces/SpacesSplit" unique_id=263338530]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="SpaceForm" type="VBoxContainer" parent="Panel/Root/Tabs/Spaces/SpacesSplit" unique_id=1905398948]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="SpaceKeyLabel" type="Label" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=76087612]
+layout_mode = 2
+text = "Key"
+
+[node name="SpaceKeyEdit" type="LineEdit" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=23411273]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "test_place"
+
+[node name="SpaceKindLabel" type="Label" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=160419900]
+layout_mode = 2
+text = "Kind"
+
+[node name="SpaceKindOption" type="OptionButton" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=1671585733]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SpaceDisplayNameLabel" type="Label" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=1047500762]
+layout_mode = 2
+text = "Display Name"
+
+[node name="SpaceDisplayNameEdit" type="LineEdit" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=1924110007]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Test Place"
+
+[node name="SpaceScenePathLabel" type="Label" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=202768985]
+layout_mode = 2
+text = "Scene Path"
+
+[node name="SpaceScenePathEdit" type="LineEdit" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=1782589816]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "res://scenes/test_place.tscn"
+
+[node name="SpaceButtons" type="HBoxContainer" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=150184523]
+layout_mode = 2
+
+[node name="NewSpaceBtn" type="Button" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm/SpaceButtons" unique_id=1603021502]
+unique_name_in_owner = true
+layout_mode = 2
+text = "New"
+
+[node name="SaveSpaceBtn" type="Button" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm/SpaceButtons" unique_id=780719315]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save"
+
+[node name="DeleteSpaceBtn" type="Button" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm/SpaceButtons" unique_id=1162177421]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Delete"
+
+[node name="SpaceStatusLabel" type="Label" parent="Panel/Root/Tabs/Spaces/SpacesSplit/SpaceForm" unique_id=1765688380]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Users" type="VBoxContainer" parent="Panel/Root/Tabs" unique_id=1349175868]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+script = ExtResource("3_users")
+metadata/_tab_index = 1
+
+[node name="UsersIntro" type="Label" parent="Panel/Root/Tabs/Users" unique_id=1189806152]
+layout_mode = 2
+text = "Inspect player profile and presence data, then grant or revoke admin roles."
+
+[node name="UsersSplit" type="HSplitContainer" parent="Panel/Root/Tabs/Users" unique_id=165897474]
+layout_mode = 2
+size_flags_vertical = 3
+split_offsets = PackedInt32Array(330)
+split_offset = 330
+
+[node name="UsersList" type="ItemList" parent="Panel/Root/Tabs/Users/UsersSplit" unique_id=1999818978]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="UserForm" type="VBoxContainer" parent="Panel/Root/Tabs/Users/UsersSplit" unique_id=1724756063]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="UserDetailsLabel" type="Label" parent="Panel/Root/Tabs/Users/UsersSplit/UserForm" unique_id=1624797492]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+text = "Select a user to inspect profile, presence, and permissions."
+autowrap_mode = 3
+
+[node name="RoleLabel" type="Label" parent="Panel/Root/Tabs/Users/UsersSplit/UserForm" unique_id=876315749]
+layout_mode = 2
+text = "Role"
+
+[node name="RoleOption" type="OptionButton" parent="Panel/Root/Tabs/Users/UsersSplit/UserForm" unique_id=1489512955]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="UserButtons" type="HBoxContainer" parent="Panel/Root/Tabs/Users/UsersSplit/UserForm" unique_id=650182184]
+layout_mode = 2
+
+[node name="GrantRoleBtn" type="Button" parent="Panel/Root/Tabs/Users/UsersSplit/UserForm/UserButtons" unique_id=895765827]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Grant / Update"
+
+[node name="RevokeRoleBtn" type="Button" parent="Panel/Root/Tabs/Users/UsersSplit/UserForm/UserButtons" unique_id=1856127531]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Revoke"
+
+[node name="UserStatusLabel" type="Label" parent="Panel/Root/Tabs/Users/UsersSplit/UserForm" unique_id=964840233]
+unique_name_in_owner = true
+layout_mode = 2

@@ -4,12 +4,12 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
-use super::vector_2_type::Vector2;
+use super::vector_3_type::Vector3;
 
 #[derive(__lib::ser::Serialize, __lib::de::Deserialize, Clone, PartialEq, Debug)]
 #[sats(crate = __lib)]
 pub(super) struct UpdateTransformArgs {
-    pub position: Vector2,
+    pub position: Vector3,
     pub rotation: f32,
 }
 
@@ -37,7 +37,7 @@ pub trait update_transform {
     /// The reducer will run asynchronously in the future,
     ///  and this method provides no way to listen for its completion status.
     /// /// Use [`update_transform:update_transform_then`] to run a callback after the reducer completes.
-    fn update_transform(&self, position: Vector2, rotation: f32) -> __sdk::Result<()> {
+    fn update_transform(&self, position: Vector3, rotation: f32) -> __sdk::Result<()> {
         self.update_transform_then(position, rotation, |_, _| {})
     }
 
@@ -49,24 +49,28 @@ pub trait update_transform {
     ///  and its status can be observed with the `callback`.
     fn update_transform_then(
         &self,
-        position: Vector2,
+        position: Vector3,
         rotation: f32,
 
-        callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
-            + Send
-            + 'static,
+        callback: impl FnOnce(
+            &super::ReducerEventContext,
+            Result<Result<(), String>, __sdk::InternalError>,
+        ) + Send
+        + 'static,
     ) -> __sdk::Result<()>;
 }
 
 impl update_transform for super::RemoteReducers {
     fn update_transform_then(
         &self,
-        position: Vector2,
+        position: Vector3,
         rotation: f32,
 
-        callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
-            + Send
-            + 'static,
+        callback: impl FnOnce(
+            &super::ReducerEventContext,
+            Result<Result<(), String>, __sdk::InternalError>,
+        ) + Send
+        + 'static,
     ) -> __sdk::Result<()> {
         self.imp
             .invoke_reducer_with_callback(UpdateTransformArgs { position, rotation }, callback)

@@ -60,6 +60,13 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "Login"
 
+[node name="UseDifferentAccountBtn" type="Button" parent="Panel/MarginContainer/VBoxContainer" unique_id=1741980107]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Use Different Account"
+
 [node name="StatusLabel" type="Label" parent="Panel/MarginContainer/VBoxContainer" unique_id=894198007]
 unique_name_in_owner = true
 layout_mode = 2

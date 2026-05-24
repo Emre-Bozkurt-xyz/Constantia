@@ -11,7 +11,17 @@ var AUTH_SCOPES := PackedStringArray(["openid", "profile", "email", "offline_acc
 const ANDROID_REDIRECT_URI := "com.emsplace.constantia://auth/callback"
 const DEFAULT_DESKTOP_REDIRECT_HOST := "127.0.0.1"
 const DEFAULT_DESKTOP_REDIRECT_PORT := 8765
-const DEFAULT_WEB_REDIRECT_URI := "https://auth.constantia.ems-place.com/callback.html"
+const DEFAULT_DESKTOP_LOGOUT_REDIRECT_URI := "http://127.0.0.1:8787/logout"
+const DEFAULT_MAINCLOUD_HOST := "https://maincloud.spacetimedb.com"
+const SETTING_PREFER_MAINCLOUD := "constantia/network/prefer_maincloud"
+const SETTING_STDB_URI := "constantia/network/stdb_uri"
+const SETTING_STDB_DATABASE := "constantia/network/stdb_database"
+const SETTING_AUTH0_DOMAIN := "constantia/auth/auth0_domain"
+const SETTING_AUTH0_CLIENT_ID := "constantia/auth/auth0_client_id"
+const SETTING_FORCE_ACCOUNT_PICKER := "constantia/auth/force_account_picker"
+const SETTING_LOGOUT_BROWSER_SESSION := "constantia/auth/logout_browser_session_on_logout"
+const SETTING_DESKTOP_LOGOUT_REDIRECT_URI := "constantia/auth/desktop_logout_redirect_uri"
+const SETTING_FEDERATED_LOGOUT := "constantia/auth/federated_logout"
 
 # Android emulator uses 10.0.2.2 for host machine localhost.
 @export var stdb_uri: String = ""
@@ -20,7 +30,11 @@ const DEFAULT_WEB_REDIRECT_URI := "https://auth.constantia.ems-place.com/callbac
 @export var auth0_client_id: String = AUTH0_CLIENT_ID
 @export var desktop_redirect_host: String = DEFAULT_DESKTOP_REDIRECT_HOST
 @export var desktop_redirect_port: int = DEFAULT_DESKTOP_REDIRECT_PORT
-@export var web_redirect_uri: String = DEFAULT_WEB_REDIRECT_URI
+@export var desktop_logout_redirect_uri: String = DEFAULT_DESKTOP_LOGOUT_REDIRECT_URI
+@export var prefer_maincloud: bool = true
+@export var force_account_picker: bool = true
+@export var logout_browser_session_on_logout: bool = true
+@export var federated_logout: bool = false
 
 var _flow: AuthFlowBase
 var _last_token_data: Dictionary = {}
@@ -40,10 +54,22 @@ enum LoginMode {
 var _login_mode: LoginMode = LoginMode.NONE
 
 func _ready() -> void:
+	_apply_project_settings_overrides()
 	ensure_flow()
 	DB.connected.connect(_on_stdb_connected)
 	DB.connection_error.connect(_on_stdb_connection_error)
 	DB.disconnected.connect(_on_stdb_disconnected)
+
+func _apply_project_settings_overrides() -> void:
+	prefer_maincloud = bool(ProjectSettings.get_setting(SETTING_PREFER_MAINCLOUD, prefer_maincloud))
+	stdb_uri = String(ProjectSettings.get_setting(SETTING_STDB_URI, stdb_uri)).strip_edges()
+	stdb_database = String(ProjectSettings.get_setting(SETTING_STDB_DATABASE, stdb_database)).strip_edges()
+	auth0_domain = String(ProjectSettings.get_setting(SETTING_AUTH0_DOMAIN, auth0_domain)).strip_edges()
+	auth0_client_id = String(ProjectSettings.get_setting(SETTING_AUTH0_CLIENT_ID, auth0_client_id)).strip_edges()
+	force_account_picker = bool(ProjectSettings.get_setting(SETTING_FORCE_ACCOUNT_PICKER, force_account_picker))
+	logout_browser_session_on_logout = bool(ProjectSettings.get_setting(SETTING_LOGOUT_BROWSER_SESSION, logout_browser_session_on_logout))
+	desktop_logout_redirect_uri = String(ProjectSettings.get_setting(SETTING_DESKTOP_LOGOUT_REDIRECT_URI, desktop_logout_redirect_uri)).strip_edges()
+	federated_logout = bool(ProjectSettings.get_setting(SETTING_FEDERATED_LOGOUT, federated_logout))
 
 func begin_login() -> void:
 	ensure_flow()
@@ -89,18 +115,7 @@ func ensure_flow() -> void:
 		return
 
 	var flow: AuthFlowBase
-	 if OS.has_feature("web"):
-	 	flow = WebAuthFlow.new()
-	 	var target := _resolved_db_target()
-	 	flow.configure(
-	 		auth0_domain,
-	 		auth0_client_id,
-	 		AUTH_SCOPES,
-	 		web_redirect_uri,
-	 		target.host,
-	 		target.db,
-	 	)
-	 elif OS.has_feature("android") or OS.has_feature("ios"):
+	if OS.has_feature("android") or OS.has_feature("ios"):
 		flow = AndroidAuthFlow.new()
 		var target := _resolved_db_target()
 		flow.configure(
@@ -113,6 +128,9 @@ func ensure_flow() -> void:
 		)
 	else:
 		flow = DesktopAuthFlow.new()
+		flow.force_account_picker = force_account_picker
+		flow.logout_redirect_uri = desktop_logout_redirect_uri
+		flow.federated_logout = federated_logout
 		var target := _resolved_db_target()
 		flow.configure(
 			auth0_domain,
@@ -222,7 +240,14 @@ func logout() -> void:
 	if DB.is_connected():
 		DB.logout()
 	DB.disconnect()
+	clear_local_login_credentials()
+
+func clear_local_login_credentials() -> void:
 	DB.clear_saved_credentials()
+	if _flow != null:
+		_flow.clear_cached_token()
+		if logout_browser_session_on_logout:
+			_flow.begin_browser_logout()
 	_last_token_data = {}
 	_last_login_mode = "none"
 	_login_mode = LoginMode.NONE
@@ -244,7 +269,11 @@ func last_login_mode() -> String:
 func _resolved_db_target() -> Dictionary:
 	var host := stdb_uri.strip_edges()
 	if host.is_empty():
-		host = String(DB.default_host())
+		host = DEFAULT_MAINCLOUD_HOST if prefer_maincloud else String(DB.default_host())
+	elif prefer_maincloud:
+		var lower := host.to_lower()
+		if "localhost" in lower or "127.0.0.1" in lower:
+			host = DEFAULT_MAINCLOUD_HOST
 
 	var database := stdb_database.strip_edges()
 	if database.is_empty():

@@ -1,0 +1,88 @@
+[gd_scene format=3 uid="uid://dvwv7j1gia62b"]
+
+[ext_resource type="Script" uid="uid://dq3x3txcmakl3" path="res://systems/player/local_player.gd" id="1_ppdeb"]
+[ext_resource type="Script" uid="uid://cg3i8x1b0ill5" path="res://systems/state_machine/state_machine_manager.gd" id="2_sm"]
+[ext_resource type="Script" uid="uid://d3mqi0s2jyeo0" path="res://systems/player/states/player_idle_state.gd" id="3_idle"]
+[ext_resource type="Script" uid="uid://b6l3iqismecpe" path="res://systems/player/states/player_walk_state.gd" id="4_walk"]
+[ext_resource type="PackedScene" uid="uid://cp737jgd7x3s4" path="res://assets/characters/chibi/chibi.tscn" id="5_chibi"]
+[ext_resource type="Script" uid="uid://bk82owsby2abs" path="res://systems/player/player_animation_controller.gd" id="6_anim"]
+[ext_resource type="Script" uid="uid://bi4ub2grrbm2k" path="res://systems/cosmetics/cosmetic_definition.gd" id="7_4ya5d"]
+[ext_resource type="Script" uid="uid://ddlnm83cf4myh" path="res://systems/player/components/player_input_component.gd" id="7_input"]
+[ext_resource type="Script" uid="uid://bid10wct5y4d7" path="res://systems/cosmetics/cosmetic_attachment.gd" id="8_nt64a"]
+[ext_resource type="Script" uid="uid://c6c5kfbkwra7a" path="res://systems/player/components/transform_sync_component.gd" id="9_transform_sync"]
+[ext_resource type="PackedScene" uid="uid://dw2s8uh2bmvp7" path="res://assets/cosmetics/hat/hat.tscn" id="9_xuuen"]
+[ext_resource type="Script" uid="uid://dy3q4ajxn7bnu" path="res://systems/cosmetics/cosmetics_component.gd" id="10_cosmetics"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_rc0pn"]
+radius = 0.35
+height = 3.5523438
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_debug"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_debug"]
+transparency = 1
+albedo_color = Color(1, 0.42, 0.42, 0.22)
+
+[sub_resource type="Resource" id="Resource_mi1ax"]
+script = ExtResource("8_nt64a")
+slot_key = &"head"
+scene = ExtResource("9_xuuen")
+metadata/_custom_type_script = "uid://bid10wct5y4d7"
+
+[sub_resource type="Resource" id="Resource_eih1j"]
+script = ExtResource("7_4ya5d")
+cosmetic_key = &"hat"
+display_name = "Hat"
+attachments = Array[ExtResource("8_nt64a")]([SubResource("Resource_mi1ax")])
+metadata/_custom_type_script = "uid://bi4ub2grrbm2k"
+
+[node name="LocalPlayer" type="CharacterBody3D" unique_id=36322947 node_paths=PackedStringArray("state_machine", "input_component", "animation_controller", "transform_sync_component")]
+script = ExtResource("1_ppdeb")
+state_machine = NodePath("StateMachine")
+input_component = NodePath("Components/Input")
+animation_controller = NodePath("AnimationController")
+transform_sync_component = NodePath("Components/TransformSync")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=2136737775]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3776516, 0)
+shape = SubResource("CapsuleShape3D_rc0pn")
+
+[node name="VisualRoot" type="Node3D" parent="." unique_id=305822963]
+
+[node name="chibi" parent="VisualRoot" unique_id=965775514 instance=ExtResource("5_chibi")]
+transform = Transform3D(-1, 0, 1.509958e-07, 0, 1, 0, -1.509958e-07, 0, -1, 0, 0, 0)
+
+[node name="DebugColliderMesh" type="MeshInstance3D" parent="." unique_id=1773269743]
+visible = false
+mesh = SubResource("CapsuleMesh_debug")
+surface_material_override/0 = SubResource("StandardMaterial3D_debug")
+
+[node name="AnimationController" type="Node" parent="." unique_id=772943761 node_paths=PackedStringArray("model_controller")]
+script = ExtResource("6_anim")
+model_controller = NodePath("../VisualRoot/chibi/ModelController")
+
+[node name="Components" type="Node" parent="." unique_id=1041955448]
+
+[node name="Input" type="Node" parent="Components" unique_id=512616112]
+script = ExtResource("7_input")
+
+[node name="TransformSync" type="Node" parent="Components" unique_id=1460753173 node_paths=PackedStringArray("body")]
+script = ExtResource("9_transform_sync")
+body = NodePath("../..")
+
+[node name="Cosmetics" type="Node" parent="Components" unique_id=370837280 node_paths=PackedStringArray("model_controller")]
+script = ExtResource("10_cosmetics")
+model_controller = NodePath("../../VisualRoot/chibi/ModelController")
+initial_cosmetics = Array[ExtResource("7_4ya5d")]([SubResource("Resource_eih1j")])
+
+[node name="StateMachine" type="Node" parent="." unique_id=1644231917]
+script = ExtResource("2_sm")
+initial_state = &"Idle"
+
+[node name="Idle" type="Node" parent="StateMachine" unique_id=1875397391]
+script = ExtResource("3_idle")
+
+[node name="Walk" type="Node" parent="StateMachine" unique_id=1790874760]
+script = ExtResource("4_walk")

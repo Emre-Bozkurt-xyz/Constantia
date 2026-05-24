@@ -65,6 +65,7 @@
 
     #[func]
     fn disconnect(&mut self) {
+        self.unsubscribe_all_slots();
         self.ctx = None;
     }
 
@@ -166,12 +167,17 @@
             return out;
         }
 
-        if let Some(runtime) = ctx.db().player_runtime().player_id().find(&(player_id as u64)) {
-            let payload = serialize_player_runtime(ctx, &runtime);
+        if let Some(presence) = ctx.db().player_presence().player_id().find(&(player_id as u64)) {
+            let payload = serialize_player_presence(ctx, &presence);
             out = payload_to_dictionary(&payload);
         }
 
         out
+    }
+
+    #[func]
+    fn local_presence(&self) -> Dictionary<Variant, Variant> {
+        self.local_runtime()
     }
 
     #[func]
@@ -210,11 +216,16 @@
             return out;
         };
 
-        if let Some(runtime) = ctx.db().player_runtime().player_id().find(&(player_id as u64)) {
-            out = payload_to_dictionary(&serialize_player_runtime(ctx, &runtime));
+        if let Some(presence) = ctx.db().player_presence().player_id().find(&(player_id as u64)) {
+            out = payload_to_dictionary(&serialize_player_presence(ctx, &presence));
         }
 
         out
+    }
+
+    #[func]
+    fn presence_by_player_id(&self, player_id: i64) -> Dictionary<Variant, Variant> {
+        self.runtime_by_player_id(player_id)
     }
 
     #[func]
@@ -278,21 +289,45 @@
             return out;
         };
 
-        for row in ctx.db().player_runtime().iter() {
-            let payload = serialize_player_runtime(ctx, &row);
+        for row in ctx.db().player_presence().iter() {
+            let payload = serialize_player_presence(ctx, &row);
             out.push(&payload_to_dictionary(&payload));
         }
         out
     }
 
     #[func]
+    fn get_player_presences(&self) -> Array<Dictionary<Variant, Variant>> {
+        self.get_player_runtimes()
+    }
+
+    #[func]
     fn get_contexts(&self) -> Array<Dictionary<Variant, Variant>> {
+        self.get_space_definitions()
+    }
+
+    #[func]
+    fn get_space_definitions(&self) -> Array<Dictionary<Variant, Variant>> {
         let mut out = Array::<Dictionary<Variant, Variant>>::new();
         let Some(ctx) = &self.ctx else {
             return out;
         };
 
-        for row in ctx.db().context().iter() {
+        for row in ctx.db().space_definition().iter() {
+            let payload = row.to_db_payload();
+            out.push(&payload_to_dictionary(&payload));
+        }
+        out
+    }
+
+    #[func]
+    fn get_world_instances(&self) -> Array<Dictionary<Variant, Variant>> {
+        let mut out = Array::<Dictionary<Variant, Variant>>::new();
+        let Some(ctx) = &self.ctx else {
+            return out;
+        };
+
+        for row in ctx.db().world_instance().iter() {
             let payload = row.to_db_payload();
             out.push(&payload_to_dictionary(&payload));
         }
@@ -443,10 +478,39 @@
     }
 
     #[func]
-    fn update_transform(&mut self, position: GVector2, rotation: f64) -> bool {
+    fn update_transform(&mut self, position: GVector3, rotation: f64) -> bool {
         self.call_reducer_variants(
             "update_transform",
             &[position.to_variant(), rotation.to_variant()],
+        )
+    }
+
+    #[func]
+    fn enter_app_lobby(&mut self) -> bool {
+        self.call_reducer_variants("enter_app_lobby", &[])
+    }
+
+    #[func]
+    fn enter_instance(&mut self, instance_id: i64) -> bool {
+        if instance_id < 0 {
+            self.core.emit_error("enter_instance", "instance_id must be non-negative.".to_string());
+            return false;
+        }
+        self.call_reducer_variants("enter_instance", &[instance_id.to_variant()])
+    }
+
+    #[func]
+    fn create_instance(&mut self, space_key: GString, parent_instance_id: i64) -> bool {
+        if parent_instance_id < 0 {
+            self.core.emit_error(
+                "create_instance",
+                "parent_instance_id must be non-negative; use 0 for no parent.".to_string(),
+            );
+            return false;
+        }
+        self.call_reducer_variants(
+            "create_instance",
+            &[space_key.to_variant(), parent_instance_id.to_variant()],
         )
     }
 
@@ -457,6 +521,15 @@
 
     #[signal]
     fn reducer_result(reducer: GString, success: bool, error: GString);
+
+    #[signal]
+    fn subscription_applied(slot: GString);
+
+    #[signal]
+    fn subscription_ended(slot: GString);
+
+    #[signal]
+    fn subscription_error(slot: GString, error: GString);
 
     #[signal]
     fn table_row_event(table: GString, event: GString, payload: Dictionary<Variant, Variant>);

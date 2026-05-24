@@ -1,0 +1,83 @@
+[gd_scene format=3 uid="uid://d011qum7e8iar"]
+
+[ext_resource type="Script" uid="uid://b8enm0tclcxnh" path="res://systems/player/player_presence_manager.gd" id="1_4623m"]
+[ext_resource type="PackedScene" uid="uid://c8b3s7o7p2q4u" path="res://systems/player/remote_player.tscn" id="2_v10ec"]
+[ext_resource type="PackedScene" uid="uid://dvwv7j1gia62b" path="res://systems/player/local_player.tscn" id="3_g1mct"]
+[ext_resource type="Script" uid="uid://bt06k1a72likh" path="res://systems/player/local_player_spawner.gd" id="4_iys0x"]
+[ext_resource type="Script" uid="uid://djktg21e1e3gq" path="res://systems/instance_subscription_scope.gd" id="5_4m22t"]
+[ext_resource type="Script" uid="uid://dhsatcx7nbsq8" path="res://systems/test_place.gd" id="6_pkwi7"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(24, 0.2, 24)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(24, 24)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dxvi6"]
+albedo_color = Color(0.011444417, 0.017209023, 0.04396157, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_marker"]
+size = Vector3(0.4, 0.1, 0.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_marker"]
+albedo_color = Color(0.25, 0.9, 0.55, 1)
+
+[node name="TestPlace" type="Node3D" unique_id=254087591]
+script = ExtResource("6_pkwi7")
+
+[node name="InstanceSubscriptionScope" type="Node" parent="." unique_id=2118786738]
+script = ExtResource("5_4m22t")
+
+[node name="PresenceManager" type="Node3D" parent="." unique_id=1808113281]
+script = ExtResource("1_4623m")
+remote_player_scene = ExtResource("2_v10ec")
+remote_container_path = NodePath("../RemotePlayers")
+
+[node name="LocalPlayerSpawner" type="Node3D" parent="." unique_id=2129719158]
+script = ExtResource("4_iys0x")
+local_player_scene = ExtResource("3_g1mct")
+local_container_path = NodePath("../LocalPlayers")
+default_spawn_path = NodePath("../SpawnPoints/DefaultSpawn")
+
+[node name="LocalPlayers" type="Node3D" parent="." unique_id=1884834381]
+
+[node name="RemotePlayers" type="Node3D" parent="." unique_id=1094720342]
+
+[node name="SpawnPoints" type="Node3D" parent="." unique_id=718158479]
+
+[node name="DefaultSpawn" type="Marker3D" parent="SpawnPoints" unique_id=1441345902]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="World" type="Node3D" parent="." unique_id=1806174057]
+
+[node name="FloorBody" type="StaticBody3D" parent="World" unique_id=1310880666]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="World/FloorBody" unique_id=1057757187]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="World/FloorBody" unique_id=1149413639]
+mesh = SubResource("PlaneMesh_floor")
+surface_material_override/0 = SubResource("StandardMaterial3D_dxvi6")
+
+[node name="SpawnMarker" type="MeshInstance3D" parent="World" unique_id=2070417810]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+mesh = SubResource("BoxMesh_marker")
+surface_material_override/0 = SubResource("StandardMaterial3D_marker")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=689187736]
+transform = Transform3D(0.86602527, -0.38302252, 0.32139382, 0, 0.64278734, 0.7660447, -0.50000024, -0.66341406, 0.55667007, 0, 0, 0)
+light_energy = 2.0
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1045147377]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 7, 10)
+current = true
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=682942338]
+
+[node name="BackToLobbyBtn" type="Button" parent="UI" unique_id=391545750]
+unique_name_in_owner = true
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 126.0
+offset_bottom = 47.0
+text = "Back to Lobby"

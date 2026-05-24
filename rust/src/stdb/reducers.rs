@@ -4,7 +4,8 @@ use std::sync::mpsc::Sender;
 #[derive(Clone, Copy)]
 pub enum ReducerArgKind {
     String,
-    Vec2,
+    U64,
+    Vec3,
     F64,
 }
 
@@ -12,7 +13,8 @@ impl ReducerArgKind {
     pub fn label(self) -> &'static str {
         match self {
             ReducerArgKind::String => "String",
-            ReducerArgKind::Vec2 => "Vector2",
+            ReducerArgKind::U64 => "int",
+            ReducerArgKind::Vec3 => "Vector3",
             ReducerArgKind::F64 => "f64",
         }
     }
@@ -61,8 +63,11 @@ macro_rules! stdb_parse_reducer_arg {
     ($cur:expr, $name:expr, String) => {
         $cur.next_string($name)?.to_string()
     };
-    ($cur:expr, $name:expr, Vec2) => {
-        $cur.next_vec2($name)?
+    ($cur:expr, $name:expr, U64) => {
+        $cur.next_u64($name)?
+    };
+    ($cur:expr, $name:expr, Vec3) => {
+        $cur.next_vec3($name)?
     };
     ($cur:expr, $name:expr, F64) => {
         $cur.next_f64($name)?
@@ -163,11 +168,32 @@ impl<'a> ArgCursor<'a> {
         })
     }
 
-    pub fn next_vec2(&mut self, arg_name: &str) -> Result<Vector2, String> {
+    pub fn next_u64(&mut self, arg_name: &str) -> Result<u64, String> {
         let value = self.next_variant(arg_name)?;
-        value.try_to::<Vector2>().map_err(|_| {
+        let parsed = if let Ok(v) = value.try_to::<i64>() {
+            v
+        } else if let Ok(v) = value.try_to::<f64>() {
+            v as i64
+        } else {
+            return Err(format!(
+                "Reducer `{}` arg `{}` must be a non-negative integer.",
+                self.reducer_name, arg_name
+            ));
+        };
+
+        u64::try_from(parsed).map_err(|_| {
             format!(
-                "Reducer `{}` arg `{}` must be Vector2.",
+                "Reducer `{}` arg `{}` must be a non-negative integer.",
+                self.reducer_name, arg_name
+            )
+        })
+    }
+
+    pub fn next_vec3(&mut self, arg_name: &str) -> Result<Vector3, String> {
+        let value = self.next_variant(arg_name)?;
+        value.try_to::<Vector3>().map_err(|_| {
+            format!(
+                "Reducer `{}` arg `{}` must be Vector3.",
                 self.reducer_name, arg_name
             )
         })
